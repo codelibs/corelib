@@ -111,6 +111,9 @@ import org.codelibs.core.nio.ChannelUtil;
  * <p>
  * Any {@link IOException} thrown by these methods is wrapped and thrown as an {@link IORuntimeException}.
  * </p>
+ * <p>
+ * The returned count is capped at {@link Integer#MAX_VALUE}: content larger than that is still copied in full.
+ * </p>
  *
  * @author koichik
  */
@@ -1158,13 +1161,13 @@ public abstract class CopyUtil {
         try {
             final byte[] buf = new byte[DEFAULT_BUF_SIZE];
             int len;
-            int amount = 0;
+            long amount = 0;
             while ((len = in.read(buf)) != -1) {
                 out.write(buf, 0, len);
                 amount += len;
             }
             out.flush();
-            return amount;
+            return toCount(amount);
         } catch (final IOException e) {
             throw new IORuntimeException(e);
         }
@@ -1186,14 +1189,14 @@ public abstract class CopyUtil {
             final ByteBuffer buffer = ByteBuffer.allocate(DEFAULT_BUF_SIZE);
             final byte[] buf = buffer.array();
             int len;
-            int amount = 0;
+            long amount = 0;
             while ((len = ChannelUtil.read(channel, buffer, amount)) != -1) {
                 out.write(buf, 0, len);
                 buffer.clear();
                 amount += len;
             }
             out.flush();
-            return amount;
+            return toCount(amount);
         } catch (final IOException e) {
             throw new IORuntimeException(e);
         }
@@ -1210,23 +1213,8 @@ public abstract class CopyUtil {
      * @return the number of bytes copied
      */
     protected static int copyInternal(final InputStream in, final FileOutputStream out) {
-        try {
-            final FileChannel channel = out.getChannel();
-            final ByteBuffer buffer = ByteBuffer.allocate(DEFAULT_BUF_SIZE);
-            final byte[] buf = buffer.array();
-            int len;
-            int amount = 0;
-            while ((len = in.read(buf)) != -1) {
-                buffer.limit(len);
-                channel.write(buffer, amount);
-                buffer.clear();
-                amount += len;
-            }
-            out.flush();
-            return amount;
-        } catch (final IOException e) {
-            throw new IORuntimeException(e);
-        }
+        // Write at the stream's current position so that content already written to it is kept.
+        return copyInternal(in, (OutputStream) out);
     }
 
     /**
@@ -1242,7 +1230,17 @@ public abstract class CopyUtil {
     protected static int copyInternal(final FileInputStream in, final FileOutputStream out) {
         final FileChannel ic = in.getChannel();
         final FileChannel oc = out.getChannel();
-        return (int) ChannelUtil.transfer(ic, oc);
+        return toCount(ChannelUtil.transfer(ic, oc));
+    }
+
+    /**
+     * Converts the number of copied bytes or characters to the count returned by the copy methods.
+     *
+     * @param amount the number of bytes or characters copied
+     * @return {@code amount}, or {@link Integer#MAX_VALUE} if it does not fit in an {@code int}
+     */
+    private static int toCount(final long amount) {
+        return (int) Math.min(amount, Integer.MAX_VALUE);
     }
 
     /**
@@ -1259,13 +1257,13 @@ public abstract class CopyUtil {
         try {
             final char[] buf = new char[DEFAULT_BUF_SIZE];
             int len;
-            int amount = 0;
+            long amount = 0;
             while ((len = in.read(buf)) != -1) {
                 out.write(buf, 0, len);
                 amount += len;
             }
             out.flush();
-            return amount;
+            return toCount(amount);
         } catch (final IOException e) {
             throw new IORuntimeException(e);
         }
@@ -1282,12 +1280,12 @@ public abstract class CopyUtil {
         try {
             final char[] buf = new char[DEFAULT_BUF_SIZE];
             int len;
-            int amount = 0;
+            long amount = 0;
             while ((len = in.read(buf)) != -1) {
                 out.append(buf, 0, len);
                 amount += len;
             }
-            return amount;
+            return toCount(amount);
         } catch (final IOException e) {
             throw new IORuntimeException(e);
         }

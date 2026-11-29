@@ -193,4 +193,28 @@ public class CopyUtilTest {
         }
     }
 
+    /**
+     * Copying into a file output stream appends after what the caller has already written to it.
+     *
+     * @throws Exception
+     */
+    @Test
+    public void testIsToFileOs_KeepsWrittenContent() throws Exception {
+        final File dest = File.createTempFile("copyutil-dest", ".dat");
+        try {
+            try (FileOutputStream fos = new FileOutputStream(dest)) {
+                fos.write(new byte[] { 'H', 'D' });
+                final int result = copy(is, fos);
+                assertThat(result, is(srcBytes.length));
+            }
+            final byte[] expected = new byte[srcBytes.length + 2];
+            expected[0] = 'H';
+            expected[1] = 'D';
+            System.arraycopy(srcBytes, 0, expected, 2, srcBytes.length);
+            assertThat(FileUtil.readBytes(dest), is(expected));
+        } finally {
+            dest.delete();
+        }
+    }
+
 }
