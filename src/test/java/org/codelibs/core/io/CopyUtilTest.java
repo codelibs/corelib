@@ -64,8 +64,8 @@ public class CopyUtilTest {
      */
     @Test
     public void testIsToOs() throws Exception {
-        final int result = copy(is, os);
-        assertThat(result, is(srcBytes.length));
+        final long result = copy(is, os);
+        assertThat(result, is((long) srcBytes.length));
         assertThat(os.toByteArray(), is(srcBytes));
     }
 
@@ -74,8 +74,8 @@ public class CopyUtilTest {
      */
     @Test
     public void testReaderToWriter() throws Exception {
-        final int result = copy(reader, writer);
-        assertThat(result, is(srcString.length()));
+        final long result = copy(reader, writer);
+        assertThat(result, is((long) srcString.length()));
         assertThat(writer.toString(), is(srcString));
     }
 
@@ -84,8 +84,8 @@ public class CopyUtilTest {
      */
     @Test
     public void testBytesToOs() throws Exception {
-        final int result = copy(srcBytes, os);
-        assertThat(result, is(srcBytes.length));
+        final long result = copy(srcBytes, os);
+        assertThat(result, is((long) srcBytes.length));
         assertThat(os.toByteArray(), is(srcBytes));
     }
 
@@ -94,8 +94,8 @@ public class CopyUtilTest {
      */
     @Test
     public void testStringToWriter() throws Exception {
-        final int result = copy(srcString, writer);
-        assertThat(result, is(srcString.length()));
+        final long result = copy(srcString, writer);
+        assertThat(result, is((long) srcString.length()));
         assertThat(writer.toString(), is(srcString));
     }
 
@@ -104,8 +104,8 @@ public class CopyUtilTest {
      */
     @Test
     public void testReaderToStringBuilder() throws Exception {
-        final int result = copy(reader, builder);
-        assertThat(result, is(srcString.length()));
+        final long result = copy(reader, builder);
+        assertThat(result, is((long) srcString.length()));
         assertThat(new String(builder), is(srcString));
     }
 
@@ -114,8 +114,8 @@ public class CopyUtilTest {
      */
     @Test
     public void testUrlToWriter() throws Exception {
-        final int result = copy(url, "UTF-8", writer);
-        assertThat(result, is(urlString.length()));
+        final long result = copy(url, "UTF-8", writer);
+        assertThat(result, is((long) urlString.length()));
         assertThat(writer.toString(), is(urlString));
     }
 
@@ -124,8 +124,8 @@ public class CopyUtilTest {
      */
     @Test
     public void testFileToWriter() throws Exception {
-        final int result = copy(inputFile, "UTF-8", writer);
-        assertThat(result, is(urlString.length()));
+        final long result = copy(inputFile, "UTF-8", writer);
+        assertThat(result, is((long) urlString.length()));
         assertThat(writer.toString(), is(urlString));
     }
 
@@ -134,8 +134,8 @@ public class CopyUtilTest {
      */
     @Test
     public void testFileToFile() throws Exception {
-        int result = copy(inputFile, outputFile);
-        assertThat(result, is(urlString.getBytes("UTF-8").length));
+        long result = copy(inputFile, outputFile);
+        assertThat(result, is((long) urlString.getBytes("UTF-8").length));
 
         result = copy(outputFile, "UTF-8", writer);
         assertThat(writer.toString(), is(urlString));
@@ -146,8 +146,8 @@ public class CopyUtilTest {
      */
     @Test
     public void testFileToFile_Encoding() throws Exception {
-        int result = copy(inputFile, "UTF-8", outputFile, "Shift_JIS");
-        assertThat(result, is(urlString.length()));
+        long result = copy(inputFile, "UTF-8", outputFile, "Shift_JIS");
+        assertThat(result, is((long) urlString.length()));
 
         result = copy(outputFile, "Shift_JIS", writer);
         assertThat(writer.toString(), is(urlString));
@@ -158,8 +158,8 @@ public class CopyUtilTest {
      */
     @Test
     public void testUrlToFile() throws Exception {
-        int result = copy(url, outputFile);
-        assertThat(result, is(urlString.getBytes("UTF-8").length));
+        long result = copy(url, outputFile);
+        assertThat(result, is((long) urlString.getBytes("UTF-8").length));
 
         result = copy(outputFile, "UTF-8", writer);
         assertThat(writer.toString(), is(urlString));
@@ -184,8 +184,8 @@ public class CopyUtilTest {
                 fos.write(expected);
             }
 
-            final int result = copy(src, dest);
-            assertThat(result, is(expected.length));
+            final long result = copy(src, dest);
+            assertThat(result, is((long) expected.length));
             assertThat(FileUtil.readBytes(dest, expected.length), is(expected));
         } finally {
             src.delete();
@@ -204,8 +204,8 @@ public class CopyUtilTest {
         try {
             try (FileOutputStream fos = new FileOutputStream(dest)) {
                 fos.write(new byte[] { 'H', 'D' });
-                final int result = copy(is, fos);
-                assertThat(result, is(srcBytes.length));
+                final long result = copy(is, fos);
+                assertThat(result, is((long) srcBytes.length));
             }
             final byte[] expected = new byte[srcBytes.length + 2];
             expected[0] = 'H';

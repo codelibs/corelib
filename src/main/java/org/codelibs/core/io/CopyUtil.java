@@ -111,9 +111,6 @@ import org.codelibs.core.nio.ChannelUtil;
  * <p>
  * Any {@link IOException} thrown by these methods is wrapped and thrown as an {@link IORuntimeException}.
  * </p>
- * <p>
- * The returned count is capped at {@link Integer#MAX_VALUE}: content larger than that is still copied in full.
- * </p>
  *
  * @author koichik
  */
@@ -141,7 +138,7 @@ public abstract class CopyUtil {
      * @param out the output stream (must not be {@literal null})
      * @return the number of bytes copied
      */
-    public static int copy(final InputStream in, final OutputStream out) {
+    public static long copy(final InputStream in, final OutputStream out) {
         assertArgumentNotNull("in", in);
         assertArgumentNotNull("out", out);
 
@@ -170,7 +167,7 @@ public abstract class CopyUtil {
      * @param out the writer (must not be {@literal null})
      * @return the number of characters copied
      */
-    public static int copy(final InputStream in, final Writer out) {
+    public static long copy(final InputStream in, final Writer out) {
         assertArgumentNotNull("in", in);
         assertArgumentNotNull("out", out);
 
@@ -189,7 +186,7 @@ public abstract class CopyUtil {
      * @param out the writer (must not be {@literal null})
      * @return the number of characters copied
      */
-    public static int copy(final InputStream in, final String encoding, final Writer out) {
+    public static long copy(final InputStream in, final String encoding, final Writer out) {
         assertArgumentNotNull("in", in);
         assertArgumentNotEmpty("encoding", encoding);
         assertArgumentNotNull("out", out);
@@ -211,7 +208,7 @@ public abstract class CopyUtil {
      * @param out the file (must not be {@literal null})
      * @return the number of bytes copied
      */
-    public static int copy(final InputStream in, final File out) {
+    public static long copy(final InputStream in, final File out) {
         assertArgumentNotNull("in", in);
         assertArgumentNotNull("out", out);
 
@@ -239,7 +236,7 @@ public abstract class CopyUtil {
      * @param out the {@link StringBuilder} (must not be {@literal null})
      * @return the number of characters copied
      */
-    public static int copy(final InputStream in, final StringBuilder out) {
+    public static long copy(final InputStream in, final StringBuilder out) {
         assertArgumentNotNull("in", in);
         assertArgumentNotNull("out", out);
 
@@ -258,7 +255,7 @@ public abstract class CopyUtil {
      * @param out the {@link StringBuilder} (must not be {@literal null})
      * @return the number of characters copied
      */
-    public static int copy(final InputStream in, final String encoding, final StringBuilder out) {
+    public static long copy(final InputStream in, final String encoding, final StringBuilder out) {
         assertArgumentNotNull("in", in);
         assertArgumentNotEmpty("encoding", encoding);
         assertArgumentNotNull("out", out);
@@ -280,7 +277,7 @@ public abstract class CopyUtil {
      * @param out the output stream (must not be {@literal null})
      * @return the number of characters copied
      */
-    public static int copy(final Reader in, final OutputStream out) {
+    public static long copy(final Reader in, final OutputStream out) {
         assertArgumentNotNull("in", in);
         assertArgumentNotNull("out", out);
 
@@ -299,7 +296,7 @@ public abstract class CopyUtil {
      * @param encoding the encoding (must not be {@literal null} or empty)
      * @return the number of characters copied
      */
-    public static int copy(final Reader in, final OutputStream out, final String encoding) {
+    public static long copy(final Reader in, final OutputStream out, final String encoding) {
         assertArgumentNotNull("in", in);
         assertArgumentNotNull("out", out);
         assertArgumentNotEmpty("encoding", encoding);
@@ -321,7 +318,7 @@ public abstract class CopyUtil {
      * @param out the writer (must not be {@literal null})
      * @return the number of characters copied
      */
-    public static int copy(final Reader in, final Writer out) {
+    public static long copy(final Reader in, final Writer out) {
         assertArgumentNotNull("in", in);
         assertArgumentNotNull("out", out);
 
@@ -341,7 +338,7 @@ public abstract class CopyUtil {
      * @param out the file (must not be {@literal null})
      * @return the number of characters copied
      */
-    public static int copy(final Reader in, final File out) {
+    public static long copy(final Reader in, final File out) {
         assertArgumentNotNull("in", in);
         assertArgumentNotNull("out", out);
 
@@ -361,7 +358,7 @@ public abstract class CopyUtil {
      * @param encoding the encoding (must not be {@literal null} or empty)
      * @return the number of characters copied
      */
-    public static int copy(final Reader in, final File out, final String encoding) {
+    public static long copy(final Reader in, final File out, final String encoding) {
         assertArgumentNotNull("in", in);
         assertArgumentNotNull("out", out);
         assertArgumentNotEmpty("encoding", encoding);
@@ -387,7 +384,7 @@ public abstract class CopyUtil {
      * @param out the {@link StringBuilder} (must not be {@literal null})
      * @return the number of characters copied
      */
-    public static int copy(final Reader in, final StringBuilder out) {
+    public static long copy(final Reader in, final StringBuilder out) {
         assertArgumentNotNull("in", in);
         assertArgumentNotNull("out", out);
 
@@ -407,7 +404,7 @@ public abstract class CopyUtil {
      * @param out the output stream (must not be {@literal null})
      * @return the number of bytes copied
      */
-    public static int copy(final File in, final OutputStream out) {
+    public static long copy(final File in, final OutputStream out) {
         assertArgumentNotNull("in", in);
         assertArgumentNotNull("out", out);
 
@@ -435,7 +432,7 @@ public abstract class CopyUtil {
      * @param out the writer (must not be {@literal null})
      * @return the number of characters copied
      */
-    public static int copy(final File in, final Writer out) {
+    public static long copy(final File in, final Writer out) {
         assertArgumentNotNull("in", in);
         assertArgumentNotNull("out", out);
 
@@ -458,7 +455,7 @@ public abstract class CopyUtil {
      * @param out the writer (must not be {@literal null})
      * @return the number of characters copied
      */
-    public static int copy(final File in, final String encoding, final Writer out) {
+    public static long copy(final File in, final String encoding, final Writer out) {
         assertArgumentNotNull("in", in);
         assertArgumentNotEmpty("encoding", encoding);
         assertArgumentNotNull("out", out);
@@ -481,7 +478,7 @@ public abstract class CopyUtil {
      * @param out the output file (must not be {@literal null})
      * @return the number of bytes copied
      */
-    public static int copy(final File in, final File out) {
+    public static long copy(final File in, final File out) {
         assertArgumentNotNull("in", in);
         assertArgumentNotNull("out", out);
 
@@ -506,7 +503,7 @@ public abstract class CopyUtil {
      * @param out the output file (must not be {@literal null})
      * @return the number of characters copied
      */
-    public static int copy(final File in, final String encoding, final File out) {
+    public static long copy(final File in, final String encoding, final File out) {
         assertArgumentNotNull("in", in);
         assertArgumentNotEmpty("encoding", encoding);
         assertArgumentNotNull("out", out);
@@ -532,7 +529,7 @@ public abstract class CopyUtil {
      * @param encoding the encoding (must not be {@literal null} or empty)
      * @return the number of characters copied
      */
-    public static int copy(final File in, final File out, final String encoding) {
+    public static long copy(final File in, final File out, final String encoding) {
         assertArgumentNotNull("in", in);
         assertArgumentNotNull("out", out);
         assertArgumentNotEmpty("encoding", encoding);
@@ -559,7 +556,7 @@ public abstract class CopyUtil {
      * @param outputEncoding the output file encoding (must not be {@literal null} or empty)
      * @return the number of characters copied
      */
-    public static int copy(final File in, final String inputEncoding, final File out, final String outputEncoding) {
+    public static long copy(final File in, final String inputEncoding, final File out, final String outputEncoding) {
         assertArgumentNotNull("in", in);
         assertArgumentNotEmpty("inputEncoding", inputEncoding);
         assertArgumentNotNull("out", out);
@@ -588,7 +585,7 @@ public abstract class CopyUtil {
      * @param out the {@link StringBuilder} (must not be {@literal null})
      * @return the number of characters copied
      */
-    public static int copy(final File in, final StringBuilder out) {
+    public static long copy(final File in, final StringBuilder out) {
         assertArgumentNotNull("in", in);
         assertArgumentNotNull("out", out);
 
@@ -608,7 +605,7 @@ public abstract class CopyUtil {
      * @param encoding the encoding (must not be {@literal null} or empty)
      * @return the number of characters copied
      */
-    public static int copy(final File in, final String encoding, final StringBuilder out) {
+    public static long copy(final File in, final String encoding, final StringBuilder out) {
         assertArgumentNotNull("in", in);
         assertArgumentNotEmpty("encoding", encoding);
         assertArgumentNotNull("out", out);
@@ -634,7 +631,7 @@ public abstract class CopyUtil {
      * @param out the output stream (must not be {@literal null})
      * @return the number of bytes copied
      */
-    public static int copy(final URL in, final OutputStream out) {
+    public static long copy(final URL in, final OutputStream out) {
         assertArgumentNotNull("in", in);
         assertArgumentNotNull("out", out);
 
@@ -662,7 +659,7 @@ public abstract class CopyUtil {
      * @param out the writer (must not be {@literal null})
      * @return the number of characters copied
      */
-    public static int copy(final URL in, final Writer out) {
+    public static long copy(final URL in, final Writer out) {
         assertArgumentNotNull("in", in);
         assertArgumentNotNull("out", out);
 
@@ -685,7 +682,7 @@ public abstract class CopyUtil {
      * @param out the writer (must not be {@literal null})
      * @return the number of characters copied
      */
-    public static int copy(final URL in, final String encoding, final Writer out) {
+    public static long copy(final URL in, final String encoding, final Writer out) {
         assertArgumentNotNull("in", in);
         assertArgumentNotEmpty("encoding", encoding);
         assertArgumentNotNull("out", out);
@@ -708,7 +705,7 @@ public abstract class CopyUtil {
      * @param out the file (must not be {@literal null})
      * @return the number of bytes copied
      */
-    public static int copy(final URL in, final File out) {
+    public static long copy(final URL in, final File out) {
         assertArgumentNotNull("in", in);
         assertArgumentNotNull("out", out);
 
@@ -733,7 +730,7 @@ public abstract class CopyUtil {
      * @param out the output file (must not be {@literal null})
      * @return the number of characters copied
      */
-    public static int copy(final URL in, final String encoding, final File out) {
+    public static long copy(final URL in, final String encoding, final File out) {
         assertArgumentNotNull("in", in);
         assertArgumentNotEmpty("encoding", encoding);
         assertArgumentNotNull("out", out);
@@ -759,7 +756,7 @@ public abstract class CopyUtil {
      * @param encoding the encoding (must not be {@literal null} or empty)
      * @return the number of characters copied
      */
-    public static int copy(final URL in, final File out, final String encoding) {
+    public static long copy(final URL in, final File out, final String encoding) {
         assertArgumentNotNull("in", in);
         assertArgumentNotNull("out", out);
         assertArgumentNotEmpty("encoding", encoding);
@@ -786,7 +783,7 @@ public abstract class CopyUtil {
      * @param outputEncoding the file encoding (must not be {@literal null} or empty)
      * @return the number of characters copied
      */
-    public static int copy(final URL in, final String inputEncoding, final File out, final String outputEncoding) {
+    public static long copy(final URL in, final String inputEncoding, final File out, final String outputEncoding) {
         assertArgumentNotNull("in", in);
         assertArgumentNotEmpty("inputEncoding", inputEncoding);
         assertArgumentNotNull("out", out);
@@ -815,7 +812,7 @@ public abstract class CopyUtil {
      * @param out the {@link StringBuilder} (must not be {@literal null})
      * @return the number of characters copied
      */
-    public static int copy(final URL in, final StringBuilder out) {
+    public static long copy(final URL in, final StringBuilder out) {
         assertArgumentNotNull("in", in);
         assertArgumentNotNull("out", out);
 
@@ -835,7 +832,7 @@ public abstract class CopyUtil {
      * @param out the {@link StringBuilder} (must not be {@literal null})
      * @return the number of characters copied
      */
-    public static int copy(final URL in, final String encoding, final StringBuilder out) {
+    public static long copy(final URL in, final String encoding, final StringBuilder out) {
         assertArgumentNotNull("in", in);
         assertArgumentNotEmpty("encoding", encoding);
         assertArgumentNotNull("out", out);
@@ -861,7 +858,7 @@ public abstract class CopyUtil {
      * @param out the output stream (must not be {@literal null})
      * @return the number of bytes copied
      */
-    public static int copy(final byte[] in, final OutputStream out) {
+    public static long copy(final byte[] in, final OutputStream out) {
         assertArgumentNotNull("in", in);
         assertArgumentNotNull("out", out);
 
@@ -885,7 +882,7 @@ public abstract class CopyUtil {
      * @param out the writer (must not be {@literal null})
      * @return the number of characters copied
      */
-    public static int copy(final byte[] in, final Writer out) {
+    public static long copy(final byte[] in, final Writer out) {
         assertArgumentNotNull("in", in);
         assertArgumentNotNull("out", out);
 
@@ -904,7 +901,7 @@ public abstract class CopyUtil {
      * @param out the writer (must not be {@literal null})
      * @return the number of characters copied
      */
-    public static int copy(final byte[] in, final String encoding, final Writer out) {
+    public static long copy(final byte[] in, final String encoding, final Writer out) {
         assertArgumentNotNull("in", in);
         assertArgumentNotEmpty("encoding", encoding);
         assertArgumentNotNull("out", out);
@@ -923,7 +920,7 @@ public abstract class CopyUtil {
      * @param out the file (must not be {@literal null})
      * @return the number of bytes copied
      */
-    public static int copy(final byte[] in, final File out) {
+    public static long copy(final byte[] in, final File out) {
         assertArgumentNotNull("in", in);
         assertArgumentNotNull("out", out);
 
@@ -945,7 +942,7 @@ public abstract class CopyUtil {
      * @param out the file (must not be {@literal null})
      * @return the number of characters copied
      */
-    public static int copy(final byte[] in, final String encoding, final File out) {
+    public static long copy(final byte[] in, final String encoding, final File out) {
         assertArgumentNotNull("in", in);
         assertArgumentNotEmpty("encoding", encoding);
         assertArgumentNotNull("out", out);
@@ -967,7 +964,7 @@ public abstract class CopyUtil {
      * @param encoding the encoding (must not be {@literal null} or empty)
      * @return the number of characters copied
      */
-    public static int copy(final byte[] in, final File out, final String encoding) {
+    public static long copy(final byte[] in, final File out, final String encoding) {
         assertArgumentNotNull("in", in);
         assertArgumentNotNull("out", out);
         assertArgumentNotEmpty("encoding", encoding);
@@ -990,7 +987,7 @@ public abstract class CopyUtil {
      * @param outputEncoding the output encoding (must not be {@literal null} or empty)
      * @return the number of characters copied
      */
-    public static int copy(final byte[] in, final String inputEncoding, final File out, final String outputEncoding) {
+    public static long copy(final byte[] in, final String inputEncoding, final File out, final String outputEncoding) {
         assertArgumentNotNull("in", in);
         assertArgumentNotEmpty("inputEncoding", inputEncoding);
         assertArgumentNotNull("out", out);
@@ -1015,7 +1012,7 @@ public abstract class CopyUtil {
      * @param out the {@link StringBuilder} (must not be {@literal null})
      * @return the number of characters copied
      */
-    public static int copy(final byte[] in, final StringBuilder out) {
+    public static long copy(final byte[] in, final StringBuilder out) {
         assertArgumentNotNull("in", in);
         assertArgumentNotNull("out", out);
 
@@ -1031,7 +1028,7 @@ public abstract class CopyUtil {
      * @param encoding the encoding (must not be {@literal null} or empty)
      * @return the number of characters copied
      */
-    public static int copy(final byte[] in, final String encoding, final StringBuilder out) {
+    public static long copy(final byte[] in, final String encoding, final StringBuilder out) {
         assertArgumentNotNull("in", in);
         assertArgumentNotEmpty("encoding", encoding);
         assertArgumentNotNull("out", out);
@@ -1053,7 +1050,7 @@ public abstract class CopyUtil {
      * @param out the output stream (must not be {@literal null})
      * @return the number of characters copied
      */
-    public static int copy(final String in, final OutputStream out) {
+    public static long copy(final String in, final OutputStream out) {
         assertArgumentNotNull("in", in);
         assertArgumentNotNull("out", out);
 
@@ -1072,7 +1069,7 @@ public abstract class CopyUtil {
      * @param encoding the encoding (must not be {@literal null} or empty)
      * @return the number of characters copied
      */
-    public static int copy(final String in, final OutputStream out, final String encoding) {
+    public static long copy(final String in, final OutputStream out, final String encoding) {
         assertArgumentNotNull("in", in);
         assertArgumentNotNull("out", out);
         assertArgumentNotEmpty("encoding", encoding);
@@ -1094,7 +1091,7 @@ public abstract class CopyUtil {
      * @param out the writer (must not be {@literal null})
      * @return the number of characters copied
      */
-    public static int copy(final String in, final Writer out) {
+    public static long copy(final String in, final Writer out) {
         assertArgumentNotNull("in", in);
         assertArgumentNotNull("out", out);
 
@@ -1111,7 +1108,7 @@ public abstract class CopyUtil {
      * @param out the file (must not be {@literal null})
      * @return the number of characters copied
      */
-    public static int copy(final String in, final File out) {
+    public static long copy(final String in, final File out) {
         assertArgumentNotNull("in", in);
         assertArgumentNotNull("out", out);
 
@@ -1131,7 +1128,7 @@ public abstract class CopyUtil {
      * @param encoding the encoding (must not be {@literal null} or empty)
      * @return the number of characters copied
      */
-    public static int copy(final String in, final File out, final String encoding) {
+    public static long copy(final String in, final File out, final String encoding) {
         assertArgumentNotNull("in", in);
         assertArgumentNotNull("out", out);
         assertArgumentNotEmpty("encoding", encoding);
@@ -1157,7 +1154,7 @@ public abstract class CopyUtil {
      * @param out the output stream
      * @return the number of bytes copied
      */
-    protected static int copyInternal(final InputStream in, final OutputStream out) {
+    protected static long copyInternal(final InputStream in, final OutputStream out) {
         try {
             final byte[] buf = new byte[DEFAULT_BUF_SIZE];
             int len;
@@ -1167,7 +1164,7 @@ public abstract class CopyUtil {
                 amount += len;
             }
             out.flush();
-            return toCount(amount);
+            return amount;
         } catch (final IOException e) {
             throw new IORuntimeException(e);
         }
@@ -1183,7 +1180,7 @@ public abstract class CopyUtil {
      * @param out the output stream
      * @return the number of bytes copied
      */
-    protected static int copyInternal(final FileInputStream in, final OutputStream out) {
+    protected static long copyInternal(final FileInputStream in, final OutputStream out) {
         try {
             final FileChannel channel = in.getChannel();
             final ByteBuffer buffer = ByteBuffer.allocate(DEFAULT_BUF_SIZE);
@@ -1196,7 +1193,7 @@ public abstract class CopyUtil {
                 amount += len;
             }
             out.flush();
-            return toCount(amount);
+            return amount;
         } catch (final IOException e) {
             throw new IORuntimeException(e);
         }
@@ -1212,7 +1209,7 @@ public abstract class CopyUtil {
      * @param out the file output stream
      * @return the number of bytes copied
      */
-    protected static int copyInternal(final InputStream in, final FileOutputStream out) {
+    protected static long copyInternal(final InputStream in, final FileOutputStream out) {
         // Write at the stream's current position so that content already written to it is kept.
         return copyInternal(in, (OutputStream) out);
     }
@@ -1227,20 +1224,10 @@ public abstract class CopyUtil {
      * @param out the file output stream
      * @return the number of bytes copied
      */
-    protected static int copyInternal(final FileInputStream in, final FileOutputStream out) {
+    protected static long copyInternal(final FileInputStream in, final FileOutputStream out) {
         final FileChannel ic = in.getChannel();
         final FileChannel oc = out.getChannel();
-        return toCount(ChannelUtil.transfer(ic, oc));
-    }
-
-    /**
-     * Converts the number of copied bytes or characters to the count returned by the copy methods.
-     *
-     * @param amount the number of bytes or characters copied
-     * @return {@code amount}, or {@link Integer#MAX_VALUE} if it does not fit in an {@code int}
-     */
-    private static int toCount(final long amount) {
-        return (int) Math.min(amount, Integer.MAX_VALUE);
+        return ChannelUtil.transfer(ic, oc);
     }
 
     /**
@@ -1253,7 +1240,7 @@ public abstract class CopyUtil {
      * @param out the writer
      * @return the number of characters copied
      */
-    protected static int copyInternal(final Reader in, final Writer out) {
+    protected static long copyInternal(final Reader in, final Writer out) {
         try {
             final char[] buf = new char[DEFAULT_BUF_SIZE];
             int len;
@@ -1263,7 +1250,7 @@ public abstract class CopyUtil {
                 amount += len;
             }
             out.flush();
-            return toCount(amount);
+            return amount;
         } catch (final IOException e) {
             throw new IORuntimeException(e);
         }
@@ -1276,7 +1263,7 @@ public abstract class CopyUtil {
      * @param out the {@link StringBuilder}
      * @return the number of characters copied
      */
-    protected static int copyInternal(final Reader in, final StringBuilder out) {
+    protected static long copyInternal(final Reader in, final StringBuilder out) {
         try {
             final char[] buf = new char[DEFAULT_BUF_SIZE];
             int len;
@@ -1285,7 +1272,7 @@ public abstract class CopyUtil {
                 out.append(buf, 0, len);
                 amount += len;
             }
-            return toCount(amount);
+            return amount;
         } catch (final IOException e) {
             throw new IORuntimeException(e);
         }
