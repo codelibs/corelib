@@ -19,6 +19,7 @@ import static org.codelibs.core.misc.AssertionUtil.assertArgumentNotEmpty;
 import static org.codelibs.core.misc.AssertionUtil.assertArgumentNotNull;
 
 import java.io.BufferedInputStream;
+import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.FileOutputStream;
@@ -26,11 +27,11 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.Reader;
 import java.net.URL;
-import java.nio.ByteBuffer;
 import java.nio.channels.FileChannel;
 import java.nio.charset.Charset;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Arrays;
 
 import org.codelibs.core.exception.IORuntimeException;
 import org.codelibs.core.net.URLUtil;
@@ -236,26 +237,42 @@ public abstract class FileUtil {
                         + " bytes for a byte array). Use streaming APIs for large files."));
             }
 
-            final ByteBuffer buffer = ByteBuffer.allocate((int) fileSize);
-            // FileChannel.read may return before the buffer is filled, so keep
-            // reading until the buffer is full or the end of the file is reached.
-            while (buffer.hasRemaining()) {
-                if (ChannelUtil.read(channel, buffer) == -1) {
-                    break;
-                }
+            // Not is.readNBytes: FileInputStream overrides it and fails with "Illegal seek" on a pipe.
+            final InputStream in = new BufferedInputStream(is, DEFAULT_BUF_SIZE);
+            final int limit = (int) Math.min(maxSize, Integer.MAX_VALUE - 8);
+            // into an array of the known size first, so that a file is not held in memory twice
+            final byte[] bytes = new byte[(int) Math.min(fileSize, limit)];
+            final int length = in.readNBytes(bytes, 0, bytes.length);
+            final int next = in.read();
+            if (next == -1) {
+                return length == bytes.length ? bytes : Arrays.copyOf(bytes, length);
             }
-            return buffer.array();
+            // The size of a pipe or of a growing file is not known in advance.
+            final ByteArrayOutputStream out = new ByteArrayOutputStream();
+            out.write(bytes, 0, length);
+            out.write(next);
+            out.write(in.readNBytes(Math.max(0, limit - length - 1)));
+            if (length >= limit || in.read() != -1) {
+                throw new IORuntimeException(new IOException(
+                        "File too large: more than " + limit + " bytes (max: " + maxSize + " bytes). Use streaming APIs for large files."));
+            }
+            return out.toByteArray();
+        } catch (final IOException e) {
+            throw new IORuntimeException(e);
         } finally {
             CloseableUtil.close(is);
         }
     }
 
     /**
-     * Reads text from a file using the default encoding.
+     * Reads text from a class path resource using the default charset ({@link Charset#defaultCharset()}, UTF-8 unless
+     * overridden).
      *
      * @param path
-     *            The file path. Must not be {@literal null} or empty.
-     * @return The text read from the file.
+     *            The resource path, looked up with {@link ResourceUtil#getResource(String)} from the context class loader.
+     *            To read a file, pass a {@link File}. Must not be {@literal null} or empty.
+     * @return The text read from the resource, at most {@value #MAX_BUF_SIZE} characters.
+     * @throws IORuntimeException if an I/O error occurs or the text is longer than {@value #MAX_BUF_SIZE} characters
      */
     public static String readText(final String path) {
         assertArgumentNotEmpty("path", path);
@@ -263,11 +280,12 @@ public abstract class FileUtil {
     }
 
     /**
-     * Reads text from a file using the default encoding.
+     * Reads text from a file using the default charset ({@link Charset#defaultCharset()}, UTF-8 unless overridden).
      *
      * @param file
      *            The file. Must not be {@literal null}.
-     * @return The text read from the file.
+     * @return The text read from the file, at most {@value #MAX_BUF_SIZE} characters.
+     * @throws IORuntimeException if an I/O error occurs or the text is longer than {@value #MAX_BUF_SIZE} characters
      */
     public static String readText(final File file) {
         assertArgumentNotNull("file", file);
@@ -275,13 +293,15 @@ public abstract class FileUtil {
     }
 
     /**
-     * Reads text from a file with the specified encoding.
+     * Reads text from a class path resource with the specified encoding.
      *
      * @param path
-     *            The file path. Must not be {@literal null} or empty.
+     *            The resource path, looked up with {@link ResourceUtil#getResource(String)} from the context class loader.
+     *            To read a file, pass a {@link File}. Must not be {@literal null} or empty.
      * @param encoding
      *            The encoding. Must not be {@literal null} or empty.
-     * @return The text read from the file.
+     * @return The text read from the resource, at most {@value #MAX_BUF_SIZE} characters.
+     * @throws IORuntimeException if an I/O error occurs or the text is longer than {@value #MAX_BUF_SIZE} characters
      */
     public static String readText(final String path, final String encoding) {
         assertArgumentNotEmpty("path", path);
@@ -307,7 +327,8 @@ public abstract class FileUtil {
      *            The file. Must not be {@literal null}.
      * @param encoding
      *            The encoding. Must not be {@literal null} or empty.
-     * @return The text read from the file.
+     * @return The text read from the file, at most {@value #MAX_BUF_SIZE} characters.
+     * @throws IORuntimeException if an I/O error occurs or the text is longer than {@value #MAX_BUF_SIZE} characters
      */
     public static String readText(final File file, final String encoding) {
         assertArgumentNotNull("file", file);
@@ -316,18 +337,20 @@ public abstract class FileUtil {
         final FileInputStream is = InputStreamUtil.create(file);
         try {
             final Reader reader = ReaderUtil.create(new BufferedInputStream(is, DEFAULT_BUF_SIZE), encoding);
-            return read(reader, (int) ChannelUtil.size(is.getChannel()));
+            return read(reader, (int) Math.min(ChannelUtil.size(is.getChannel()), MAX_BUF_SIZE));
         } finally {
             CloseableUtil.close(is);
         }
     }
 
     /**
-     * Reads text from a file in UTF-8 encoding.
+     * Reads text from a class path resource in UTF-8 encoding.
      *
      * @param path
-     *            The path. Must not be {@literal null} or empty.
-     * @return The text read from the file.
+     *            The resource path, looked up with {@link ResourceUtil#getResource(String)} from the context class loader.
+     *            To read a file, pass a {@link File}. Must not be {@literal null} or empty.
+     * @return The text read from the resource, at most {@value #MAX_BUF_SIZE} characters.
+     * @throws IORuntimeException if an I/O error occurs or the text is longer than {@value #MAX_BUF_SIZE} characters
      */
     public static String readUTF8(final String path) {
         assertArgumentNotEmpty("path", path);
@@ -339,7 +362,8 @@ public abstract class FileUtil {
      *
      * @param file
      *            The file. Must not be {@literal null}.
-     * @return The text read from the file.
+     * @return The text read from the file, at most {@value #MAX_BUF_SIZE} characters.
+     * @throws IORuntimeException if an I/O error occurs or the text is longer than {@value #MAX_BUF_SIZE} characters
      */
     public static String readUTF8(final File file) {
         assertArgumentNotNull("file", file);
@@ -356,29 +380,29 @@ public abstract class FileUtil {
      * @return the string read from the reader
      */
     protected static String read(final Reader reader, final int initialCapacity) {
-        int bufferSize;
-        if (initialCapacity > 0 && initialCapacity <= MAX_BUF_SIZE) {
-            bufferSize = initialCapacity;
-        } else {
-            bufferSize = DEFAULT_BUF_SIZE;
-        }
-        char[] buf = new char[bufferSize];
+        char[] buf = new char[initialCapacity > 0 && initialCapacity <= MAX_BUF_SIZE ? initialCapacity : DEFAULT_BUF_SIZE];
         int size = 0;
-        int len;
         try {
-            while ((len = reader.read(buf, size, bufferSize - size)) != -1) {
-                size += len;
-                if (size == bufferSize) {
-                    // Enforce MAX_BUF_SIZE to prevent unbounded memory growth
-                    final int newBufferSize = bufferSize + initialCapacity;
-                    if (newBufferSize > MAX_BUF_SIZE) {
-                        throw new IORuntimeException(new IOException("Content too large: exceeds maximum buffer size of " + MAX_BUF_SIZE
-                                + " bytes. Use streaming APIs for large content."));
+            while (true) {
+                if (size < buf.length) {
+                    final int len = reader.read(buf, size, buf.length - size);
+                    if (len == -1) {
+                        break;
                     }
-                    final char[] newBuf = new char[newBufferSize];
-                    System.arraycopy(buf, 0, newBuf, 0, bufferSize);
-                    buf = newBuf;
-                    bufferSize = newBufferSize;
+                    size += len;
+                } else {
+                    // The buffer is full: grow it only if there is more to read.
+                    final int next = reader.read();
+                    if (next == -1) {
+                        break;
+                    }
+                    // Enforce MAX_BUF_SIZE to prevent unbounded memory growth
+                    if (size >= MAX_BUF_SIZE) {
+                        throw new IORuntimeException(new IOException("Content too large: exceeds maximum buffer size of " + MAX_BUF_SIZE
+                                + " characters. Use streaming APIs for large content."));
+                    }
+                    buf = Arrays.copyOf(buf, Math.min(MAX_BUF_SIZE, Math.max(DEFAULT_BUF_SIZE, 2 * buf.length)));
+                    buf[size++] = (char) next;
                 }
             }
             return new String(buf, 0, size);
@@ -394,10 +418,15 @@ public abstract class FileUtil {
      *            The path to the file.
      * @param bytes
      *            The byte array to write.
+     * @throws IORuntimeException if not all of the bytes could be written
      */
     public static void writeBytes(final String pathname, final byte[] bytes) {
+        assertArgumentNotEmpty("pathname", pathname);
+        assertArgumentNotNull("bytes", bytes);
+
         try (FileOutputStream fos = OutputStreamUtil.create(new File(pathname))) {
-            ChannelUtil.write(fos.getChannel(), ByteBuffer.wrap(bytes));
+            // Unlike a single FileChannel.write, which may write only a part, this writes everything or fails.
+            fos.write(bytes);
         } catch (final IOException e) {
             throw new IORuntimeException(e);
         }

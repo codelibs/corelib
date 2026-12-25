@@ -120,11 +120,7 @@ public class FieldDescImpl implements FieldDesc {
         if (!Collection.class.isAssignableFrom(fieldType) || !isParameterized()) {
             return null;
         }
-        final ParameterizedClassDesc pcd = parameterizedClassDesc.getArguments()[0];
-        if (pcd == null) {
-            return null;
-        }
-        return pcd.getRawClass();
+        return ParameterizedClassDescImpl.getTypeArgumentClass(parameterizedClassDesc, Collection.class, 0);
     }
 
     @Override
@@ -132,11 +128,7 @@ public class FieldDescImpl implements FieldDesc {
         if (!Map.class.isAssignableFrom(fieldType) || !isParameterized()) {
             return null;
         }
-        final ParameterizedClassDesc pcd = parameterizedClassDesc.getArguments()[0];
-        if (pcd == null) {
-            return null;
-        }
-        return pcd.getRawClass();
+        return ParameterizedClassDescImpl.getTypeArgumentClass(parameterizedClassDesc, Map.class, 0);
     }
 
     @Override
@@ -144,11 +136,7 @@ public class FieldDescImpl implements FieldDesc {
         if (!Map.class.isAssignableFrom(fieldType) || !isParameterized()) {
             return null;
         }
-        final ParameterizedClassDesc pcd = parameterizedClassDesc.getArguments()[1];
-        if (pcd == null) {
-            return null;
-        }
-        return pcd.getRawClass();
+        return ParameterizedClassDescImpl.getTypeArgumentClass(parameterizedClassDesc, Map.class, 1);
     }
 
     @Override

@@ -17,9 +17,14 @@ package org.codelibs.core.io;
 
 import static org.hamcrest.CoreMatchers.is;
 import static org.hamcrest.CoreMatchers.not;
-import static org.junit.Assert.assertThat;
+import static org.hamcrest.MatcherAssert.assertThat;
+import static org.junit.Assert.assertThrows;
 
 import java.io.StringReader;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
+import java.util.NoSuchElementException;
 
 import org.junit.Test;
 
@@ -50,9 +55,20 @@ public class LineIteratorTest {
     @Test
     public void testForEach() throws Exception {
         final StringReader reader = new StringReader("aaa\nbbb\nccc\n");
+        final List<String> lines = new ArrayList<>();
         for (final String line : LineIterator.iterable(reader)) {
-            System.out.println(line);
+            lines.add(line);
         }
+        assertThat(lines, is(Arrays.asList("aaa", "bbb", "ccc")));
+    }
+
+    /**
+     * @throws Exception
+     */
+    @Test
+    public void testNextPastEnd() throws Exception {
+        final LineIterator it = new LineIterator(new StringReader(""));
+        assertThrows(NoSuchElementException.class, it::next);
     }
 
 }

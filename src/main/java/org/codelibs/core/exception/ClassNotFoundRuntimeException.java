@@ -32,7 +32,7 @@ public class ClassNotFoundRuntimeException extends ClRuntimeException {
     private final String className;
 
     /**
-     * Creates a {@link ClassNotFoundRuntimeException}.
+     * Creates a {@link ClassNotFoundRuntimeException} without a class name, so that {@link #getClassName()} returns {@literal null}.
      *
      * @param cause the underlying exception
      */
@@ -54,7 +54,7 @@ public class ClassNotFoundRuntimeException extends ClRuntimeException {
     /**
      * Returns the class name.
      *
-     * @return the class name
+     * @return the class name, or {@literal null} if this exception was created without it
      */
     public String getClassName() {
         return className;

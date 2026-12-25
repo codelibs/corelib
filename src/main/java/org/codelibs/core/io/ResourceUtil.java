@@ -22,6 +22,8 @@ import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
 import java.net.URL;
+import java.net.URLDecoder;
+import java.nio.charset.StandardCharsets;
 import java.util.Properties;
 
 import org.codelibs.core.exception.IORuntimeException;
@@ -153,18 +155,18 @@ public abstract class ResourceUtil {
      * Returns the resource from the specified class loader. Returns <code>null</code> if not found.
      *
      * @param path
-     *            The resource path. Must not be {@literal null} or empty string.
+     *            The resource path. If {@literal null}, {@literal null} is returned.
      * @param extension
      *            The resource extension.
      * @param loader
      *            The class loader to search for the resource. Must not be {@literal null}.
-     * @return The resource {@link URL}
+     * @return The resource {@link URL}, or {@literal null} if not found or if {@literal path} is {@literal null}
      * @see #getResourcePath(String, String)
      */
     public static URL getResourceNoException(final String path, final String extension, final ClassLoader loader) {
         assertArgumentNotNull("loader", loader);
 
-        if (path == null || loader == null) {
+        if (path == null) {
             return null;
         }
         final String p = getResourcePath(path, extension);
@@ -219,13 +221,13 @@ public abstract class ResourceUtil {
 
     /**
      * Returns the resource as a stream from the context class loader.
-     * Returns <code>null</code> if the resource is not found.
+     * Returns <code>null</code> if the resource is not found or cannot be opened.
      *
      * @param path
      *            The resource path. Must not be {@literal null} or empty string.
      * @param extension
      *            The resource extension.
-     * @return The input stream, or <code>null</code> if not found.
+     * @return The input stream, or <code>null</code> if not found or not openable.
      * @see #getResourceNoException(String, String)
      */
     public static InputStream getResourceAsStreamNoException(final String path, final String extension) {
@@ -236,8 +238,9 @@ public abstract class ResourceUtil {
             return null;
         }
         try {
-            return url.openStream();
-        } catch (final IOException e) {
+            // Unlike url.openStream(), this does not keep the Jar file open in the JDK cache.
+            return URLUtil.openStream(url);
+        } catch (final IORuntimeException e) {
             return null;
         }
     }
@@ -279,7 +282,7 @@ public abstract class ResourceUtil {
     }
 
     /**
-     * Returns the extension of the path.
+     * Returns the extension of the path. A dot in a directory name does not start an extension.
      *
      * @param path
      *            The path. Must not be {@literal null}.
@@ -288,7 +291,7 @@ public abstract class ResourceUtil {
     public static String getExtension(final String path) {
         assertArgumentNotNull("path", path);
 
-        final int extPos = path.lastIndexOf(".");
+        final int extPos = extensionPosition(path);
         if (extPos >= 0) {
             return path.substring(extPos + 1);
         }
@@ -305,11 +308,17 @@ public abstract class ResourceUtil {
     public static String removeExtension(final String path) {
         assertArgumentNotNull("path", path);
 
-        final int extPos = path.lastIndexOf(".");
+        final int extPos = extensionPosition(path);
         if (extPos >= 0) {
             return path.substring(0, extPos);
         }
         return path;
+    }
+
+    /** Returns the position of the dot which starts the extension, or -1 if the file name has none. */
+    private static int extensionPosition(final String path) {
+        final int extPos = path.lastIndexOf('.');
+        return extPos > Math.max(path.lastIndexOf('/'), path.lastIndexOf('\\')) ? extPos : -1;
     }
 
     /**
@@ -361,8 +370,8 @@ public abstract class ResourceUtil {
         assertArgumentNotNull("url", url);
 
         final String s = url.toExternalForm();
-        // Preserve a literal '+' in the path (URLUtil.decode would turn it into a space).
-        return URLUtil.decode(s.replace("+", "%2B"), "UTF8");
+        // Preserve a literal '+' in the path (URLDecoder.decode would turn it into a space).
+        return URLDecoder.decode(s.replace("+", "%2B"), StandardCharsets.UTF_8);
     }
 
     /**
@@ -376,8 +385,8 @@ public abstract class ResourceUtil {
         assertArgumentNotNull("url", url);
 
         final String s = url.getFile();
-        // Preserve a literal '+' in the path (URLUtil.decode would turn it into a space).
-        return URLUtil.decode(s.replace("+", "%2B"), "UTF8");
+        // Preserve a literal '+' in the path (URLDecoder.decode would turn it into a space).
+        return URLDecoder.decode(s.replace("+", "%2B"), StandardCharsets.UTF_8);
     }
 
     /**

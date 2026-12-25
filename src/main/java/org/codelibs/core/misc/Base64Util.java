@@ -23,9 +23,7 @@ import org.codelibs.core.lang.StringUtil;
 /**
  * Utility class for handling Base64 encoding and decoding.
  * <p>
- * This class now uses the standard {@link java.util.Base64} implementation
- * instead of a custom implementation, providing better security and performance.
- * The API remains backward compatible with previous versions.
+ * This is a {@code null}-safe wrapper of {@link java.util.Base64}.
  * </p>
  *
  * @author higa
@@ -64,6 +62,9 @@ public abstract class Base64Util {
      * @param inData
      *            The data to decode
      * @return The decoded data, or null if the input is null or empty
+     * @throws IllegalArgumentException
+     *             If the input is not valid Base64. Line breaks are not accepted; use
+     *             {@link java.util.Base64#getMimeDecoder()} for MIME data.
      */
     public static byte[] decode(final String inData) {
         if (StringUtil.isEmpty(inData)) {

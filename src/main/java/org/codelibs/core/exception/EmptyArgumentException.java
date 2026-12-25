@@ -35,7 +35,7 @@ public class EmptyArgumentException extends ClIllegalArgumentException {
      *            Array of arguments
      */
     public EmptyArgumentException(final String argName, final String messageCode, final Object[] args) {
-        this(argName, messageCode, args, null);
+        super(argName, messageCode, args);
     }
 
     /**

@@ -15,7 +15,9 @@
  */
 package org.codelibs.core.jar;
 
+import static org.codelibs.core.collection.ArrayUtil.asArray;
 import static org.codelibs.core.log.Logger.format;
+import static org.codelibs.core.misc.AssertionUtil.assertArgumentNotEmpty;
 import static org.codelibs.core.misc.AssertionUtil.assertArgumentNotNull;
 
 import java.io.File;
@@ -24,9 +26,12 @@ import java.io.InputStream;
 import java.net.JarURLConnection;
 import java.net.URL;
 import java.net.URLConnection;
+import java.net.URLDecoder;
+import java.nio.charset.StandardCharsets;
 import java.util.jar.JarFile;
 import java.util.zip.ZipEntry;
 
+import org.codelibs.core.exception.ClRuntimeException;
 import org.codelibs.core.exception.IORuntimeException;
 import org.codelibs.core.io.FileUtil;
 import org.codelibs.core.log.Logger;
@@ -101,8 +106,10 @@ public abstract class JarFileUtil {
     /**
      * Creates and returns a <code>JarFile</code> to read the JAR file specified by the URL.
      *
-     * @param jarUrl the URL of the JAR file (must not be {@literal null})
+     * @param jarUrl the <code>jar:</code> or <code>file:</code> URL of the JAR file (must not be {@literal null})
      * @return a <code>JarFile</code> to read the JAR file specified by the URL
+     * @throws org.codelibs.core.exception.ClRuntimeException if the URL does not point to a JAR file, such as a
+     *             <code>jrt:</code> URL of a JDK class
      */
     public static JarFile toJarFile(final URL jarUrl) {
         assertArgumentNotNull("jarUrl", jarUrl);
@@ -117,18 +124,28 @@ public abstract class JarFileUtil {
     /**
      * Returns the path of the JAR file specified by the URL.
      *
-     * @param jarUrl the URL of the JAR file (must not be {@literal null})
+     * @param jarUrl the <code>jar:</code> or <code>file:</code> URL of the JAR file (must not be {@literal null})
      * @return the path of the JAR file specified by the URL
+     * @throws org.codelibs.core.exception.ClRuntimeException if the URL does not point to a JAR file, such as a
+     *             <code>jrt:</code> URL of a JDK class
      */
     public static String toJarFilePath(final URL jarUrl) {
         assertArgumentNotNull("jarUrl", jarUrl);
+
+        if ("file".equals(jarUrl.getProtocol())) {
+            return FileUtil.getCanonicalPath(URLUtil.toFile(jarUrl));
+        }
+        if ("jrt".equals(jarUrl.getProtocol()) || jarUrl.getPath().indexOf('!') < 0) {
+            throw new ClRuntimeException("ECL0091", asArray(jarUrl));
+        }
 
         final URL nestedUrl = URLUtil.create(jarUrl.getPath());
         final String nestedUrlPath = nestedUrl.getPath();
         final int pos = nestedUrlPath.lastIndexOf('!');
         final String jarFilePath = nestedUrlPath.substring(0, pos);
-        // Preserve a literal '+' in the path (URLUtil.decode would turn it into a space).
-        final File jarFile = new File(URLUtil.decode(jarFilePath.replace("+", "%2B"), "UTF8"));
+        assertArgumentNotEmpty("jarFilePath", jarFilePath);
+        // Preserve a literal '+' in the path (URLDecoder.decode would turn it into a space).
+        final File jarFile = new File(URLDecoder.decode(jarFilePath.replace("+", "%2B"), StandardCharsets.UTF_8));
         return FileUtil.getCanonicalPath(jarFile);
     }
 
@@ -139,7 +156,10 @@ public abstract class JarFileUtil {
      * </p>
      *
      * @param jarFile the JAR file (must not be {@literal null})
+     * @deprecated {@link JarFile} is closeable: use try-with-resources or
+     *             {@link org.codelibs.core.io.CloseableUtil#close(java.io.Closeable)}.
      */
+    @Deprecated(since = "0.8.0", forRemoval = false)
     public static void close(final JarFile jarFile) {
         assertArgumentNotNull("jarFile", jarFile);
 

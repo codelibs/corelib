@@ -15,6 +15,8 @@
  */
 package org.codelibs.core.timer;
 
+import java.util.concurrent.TimeUnit;
+
 import org.codelibs.core.exception.ClIllegalStateException;
 
 /**
@@ -33,11 +35,12 @@ public class TimeoutTask {
 
     private final TimeoutTarget timeoutTarget;
 
-    private final long timeoutMillis;
+    private final long timeoutNanos;
 
     private final boolean permanent;
 
-    private volatile long startTime;
+    /** The start of the current interval, as {@link System#nanoTime()}, which changes of the wall clock do not affect. */
+    private volatile long startNanos;
 
     private volatile int status = ACTIVE;
 
@@ -45,9 +48,9 @@ public class TimeoutTask {
 
     TimeoutTask(final TimeoutTarget timeoutTarget, final int timeout, final boolean permanent) {
         this.timeoutTarget = timeoutTarget;
-        this.timeoutMillis = timeout * 1000L;
+        this.timeoutNanos = TimeUnit.SECONDS.toNanos(timeout);
         this.permanent = permanent;
-        this.startTime = System.currentTimeMillis();
+        this.startNanos = System.nanoTime();
     }
 
     /**
@@ -56,7 +59,7 @@ public class TimeoutTask {
      * @return whether the task has expired
      */
     public boolean isExpired() {
-        return System.currentTimeMillis() >= startTime + timeoutMillis;
+        return System.nanoTime() - startNanos >= timeoutNanos;
     }
 
     /**
@@ -78,9 +81,9 @@ public class TimeoutTask {
     }
 
     /**
-     * Cancels the task.
+     * Cancels the task. A canceled task cannot be restarted.
      */
-    public void cancel() {
+    public synchronized void cancel() {
         status = CANCELED;
     }
 
@@ -96,7 +99,7 @@ public class TimeoutTask {
     /**
      * Stops the timer.
      */
-    public void stop() {
+    public synchronized void stop() {
         if (status != ACTIVE) {
             throw new ClIllegalStateException(String.valueOf(status));
         }
@@ -104,11 +107,14 @@ public class TimeoutTask {
     }
 
     /**
-     * Restarts the timer.
+     * Restarts the timer. This does nothing if the task has been canceled.
      */
-    public void restart() {
+    public synchronized void restart() {
+        if (status == CANCELED) {
+            return;
+        }
         status = ACTIVE;
-        startTime = System.currentTimeMillis();
+        startNanos = System.nanoTime();
     }
 
     void expired() {
@@ -119,8 +125,17 @@ public class TimeoutTask {
         return running;
     }
 
-    void startRun() {
+    /**
+     * Begins a run, unless one is in progress.
+     *
+     * @return {@code true} if the run has begun
+     */
+    synchronized boolean startRun() {
+        if (running) {
+            return false;
+        }
         running = true;
+        return true;
     }
 
     /**
@@ -129,7 +144,7 @@ public class TimeoutTask {
      */
     void endRun() {
         if (permanent) {
-            startTime = System.currentTimeMillis();
+            startNanos = System.nanoTime();
         }
         running = false;
     }

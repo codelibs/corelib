@@ -15,15 +15,21 @@
  */
 package org.codelibs.core.crypto;
 
+import static org.hamcrest.CoreMatchers.containsString;
 import static org.hamcrest.CoreMatchers.is;
 import static org.hamcrest.CoreMatchers.not;
+import static org.hamcrest.MatcherAssert.assertThat;
 import static org.junit.Assert.assertArrayEquals;
-import static org.junit.Assert.assertThat;
+import static org.junit.Assert.assertThrows;
 
+import java.security.GeneralSecurityException;
 import java.security.Key;
 
+import javax.crypto.Cipher;
 import javax.crypto.spec.SecretKeySpec;
 
+import org.codelibs.core.exception.IllegalBlockSizeRuntimeException;
+import org.codelibs.core.exception.InvalidAlgorithmParameterRuntimeException;
 import org.junit.Test;
 
 /**
@@ -223,5 +229,90 @@ public class CachedCipherTest {
 
         assertThat(encOne, is(not(encTwo)));
         assertArrayEquals(data, cipher.decrypt(encTwo));
+    }
+
+    @Test
+    public void testKeyMethodsUseTransformationAfterStringKeyMethods() throws GeneralSecurityException {
+        final CachedCipher cipher = new CachedCipher();
+        cipher.setAlgorithm("AES");
+        cipher.setTransformation("AES/ECB/NoPadding");
+        cipher.setKey("0123456789abcdef");
+        final Key key = new SecretKeySpec("fedcba9876543210".getBytes(), "AES");
+        final byte[] data = "0123456789ABCDEF".getBytes();
+        final byte[] expected = encryptByJdk("AES/ECB/NoPadding", key, data);
+
+        // the String key methods leave a PKCS5Padding cipher in each queue
+        final byte[] encrypted = cipher.encrypt(data);
+        assertArrayEquals(data, cipher.decrypt(encrypted));
+
+        assertArrayEquals(expected, cipher.encrypt(data, key));
+        assertArrayEquals(data, cipher.decrypt(expected, key));
+    }
+
+    @Test
+    public void testStringKeyMethodsUseAlgorithmAfterKeyMethods() throws GeneralSecurityException {
+        final CachedCipher cipher = new CachedCipher();
+        cipher.setAlgorithm("AES");
+        cipher.setTransformation("AES/ECB/NoPadding");
+        cipher.setKey("0123456789abcdef");
+        final Key key = new SecretKeySpec("fedcba9876543210".getBytes(), "AES");
+        final byte[] data = "0123456789ABCDEF".getBytes();
+        final byte[] expected = encryptByJdk("AES", new SecretKeySpec("0123456789abcdef".getBytes(), "AES"), data);
+
+        // the Key methods leave a NoPadding cipher in each queue
+        assertArrayEquals(data, cipher.decrypt(cipher.encrypt(data, key), key));
+
+        assertArrayEquals(expected, cipher.encrypt(data));
+        assertArrayEquals(data, cipher.decrypt(expected));
+    }
+
+    @Test
+    public void testEncryptRejectsTransformationThatNeedsIv() {
+        final Key key = new SecretKeySpec("0123456789abcdef".getBytes(), "AES");
+        for (final String transformation : new String[] { "AES/CBC/PKCS5Padding", "AES/GCM/NoPadding", "AES/CTR/NoPadding" }) {
+            final CachedCipher cipher = new CachedCipher();
+            cipher.setTransformation(transformation);
+            // the second call takes the pooled cipher
+            for (int i = 0; i < 2; i++) {
+                final InvalidAlgorithmParameterRuntimeException e = assertThrows(transformation,
+                        InvalidAlgorithmParameterRuntimeException.class, () -> cipher.encrypt("Hello World".getBytes(), key));
+                assertThat(e.getMessage(), containsString("encryptWithIv"));
+            }
+        }
+    }
+
+    @Test
+    public void testEncryptRejectsAlgorithmThatNeedsIv() {
+        final CachedCipher cipher = new CachedCipher();
+        cipher.setAlgorithm("ChaCha20");
+        cipher.setKey("0123456789abcdef0123456789abcdef");
+
+        assertThrows(InvalidAlgorithmParameterRuntimeException.class, () -> cipher.encrypt("Hello World".getBytes()));
+        assertThrows(InvalidAlgorithmParameterRuntimeException.class, () -> cipher.encryptText("Hello World"));
+    }
+
+    @Test
+    public void testDecryptWithIvRejectsShortData() {
+        final CachedCipher cipher = new CachedCipher();
+        final Key key = new SecretKeySpec("0123456789abcdef".getBytes(), "AES");
+
+        assertThrows(IllegalBlockSizeRuntimeException.class, () -> cipher.decryptWithIv(new byte[0], key));
+        assertThrows(IllegalBlockSizeRuntimeException.class, () -> cipher.decryptWithIv(new byte[12], key));
+    }
+
+    @Test
+    public void testEncryptAcceptsModeWithFixedIv() {
+        final CachedCipher cipher = new CachedCipher();
+        cipher.setTransformation("AES/KW/NoPadding");
+        final Key key = new SecretKeySpec("0123456789abcdef".getBytes(), "AES");
+        final byte[] data = "0123456789abcdef".getBytes();
+
+        assertArrayEquals(data, cipher.decrypt(cipher.encrypt(data, key), key));
+    }
+
+    private static byte[] encryptByJdk(final String transformation, final Key key, final byte[] data) throws GeneralSecurityException {
+        final Cipher cipher = Cipher.getInstance(transformation);
+        cipher.init(Cipher.ENCRYPT_MODE, key);
+        return cipher.doFinal(data);
     }
 }

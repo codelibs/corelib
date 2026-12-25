@@ -28,6 +28,7 @@ import java.io.Closeable;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.FileOutputStream;
+import java.io.FilterOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
@@ -38,8 +39,8 @@ import java.io.StringReader;
 import java.io.StringWriter;
 import java.io.Writer;
 import java.net.URL;
-import java.nio.ByteBuffer;
 import java.nio.channels.FileChannel;
+import java.nio.file.Files;
 
 import org.codelibs.core.exception.IORuntimeException;
 import org.codelibs.core.net.URLUtil;
@@ -109,6 +110,10 @@ import org.codelibs.core.nio.ChannelUtil;
  * Methods that take {@link InputStream}/{@link OutputStream}/{@link Reader}/{@link Writer} as arguments do not call {@link Closeable#close()} on the arguments. The caller is responsible for closing them.
  * </p>
  * <p>
+ * Where no encoding is specified, the default charset ({@link java.nio.charset.Charset#defaultCharset()}) is used.
+ * It is UTF-8 unless overridden with the {@code file.encoding} system property.
+ * </p>
+ * <p>
  * Any {@link IOException} thrown by these methods is wrapped and thrown as an {@link IORuntimeException}.
  * </p>
  *
@@ -158,7 +163,7 @@ public abstract class CopyUtil {
     // from InputStream to Writer
     //
     /**
-     * Copies from an input stream to a writer using the platform default encoding.
+     * Copies from an input stream to a writer using the default charset.
      * <p>
      * Neither the input stream nor the writer is closed.
      * </p>
@@ -212,14 +217,13 @@ public abstract class CopyUtil {
         assertArgumentNotNull("in", in);
         assertArgumentNotNull("out", out);
 
-        final FileOutputStream os = OutputStreamUtil.create(out);
-        try {
+        try (FileOutputStream os = OutputStreamUtil.create(out)) {
             if (in instanceof FileInputStream) {
                 return copyInternal((FileInputStream) in, os);
             }
             return copyInternal(wrap(in), os);
-        } finally {
-            CloseableUtil.close(os);
+        } catch (final IOException e) {
+            throw new IORuntimeException(e);
         }
     }
 
@@ -227,7 +231,7 @@ public abstract class CopyUtil {
     // from InputStream to StringBuilder
     //
     /**
-     * Copies from an input stream to a {@link StringBuilder} using the platform default encoding.
+     * Copies from an input stream to a {@link StringBuilder} using the default charset.
      * <p>
      * The input stream is not closed.
      * </p>
@@ -268,7 +272,7 @@ public abstract class CopyUtil {
     // from Reader to OutputStream
     //
     /**
-     * Copies from a reader to an output stream using the platform default encoding.
+     * Copies from a reader to an output stream using the default charset.
      * <p>
      * Neither the reader nor the output stream is closed.
      * </p>
@@ -281,8 +285,11 @@ public abstract class CopyUtil {
         assertArgumentNotNull("in", in);
         assertArgumentNotNull("out", out);
 
-        final Writer os = new OutputStreamWriter(wrap(out));
-        return copyInternal(wrap(in), os);
+        try (Writer os = new OutputStreamWriter(new NonClosingOutputStream(wrap(out)))) {
+            return copyInternal(wrap(in), os);
+        } catch (final IOException e) {
+            throw new IORuntimeException(e);
+        }
     }
 
     /**
@@ -301,8 +308,11 @@ public abstract class CopyUtil {
         assertArgumentNotNull("out", out);
         assertArgumentNotEmpty("encoding", encoding);
 
-        final Writer os = WriterUtil.create(wrap(out), encoding);
-        return copyInternal(wrap(in), os);
+        try (Writer os = WriterUtil.create(new NonClosingOutputStream(wrap(out)), encoding)) {
+            return copyInternal(wrap(in), os);
+        } catch (final IOException e) {
+            throw new IORuntimeException(e);
+        }
     }
 
     // ////////////////////////////////////////////////////////////////
@@ -329,7 +339,7 @@ public abstract class CopyUtil {
     // from Reader to File
     //
     /**
-     * Copies from a reader to a file using the platform default encoding.
+     * Copies from a reader to a file using the default charset.
      * <p>
      * The reader is not closed.
      * </p>
@@ -342,11 +352,10 @@ public abstract class CopyUtil {
         assertArgumentNotNull("in", in);
         assertArgumentNotNull("out", out);
 
-        final Writer os = WriterUtil.create(out);
-        try {
+        try (Writer os = WriterUtil.create(out)) {
             return copyInternal(wrap(in), wrap(os));
-        } finally {
-            CloseableUtil.close(os);
+        } catch (final IOException e) {
+            throw new IORuntimeException(e);
         }
     }
 
@@ -363,11 +372,10 @@ public abstract class CopyUtil {
         assertArgumentNotNull("out", out);
         assertArgumentNotEmpty("encoding", encoding);
 
-        final Writer os = WriterUtil.create(out, encoding);
-        try {
+        try (Writer os = WriterUtil.create(out, encoding)) {
             return copyInternal(wrap(in), wrap(os));
-        } finally {
-            CloseableUtil.close(os);
+        } catch (final IOException e) {
+            throw new IORuntimeException(e);
         }
     }
 
@@ -423,7 +431,7 @@ public abstract class CopyUtil {
     // from File to Writer
     //
     /**
-     * Copies from a file to a writer using the platform default encoding.
+     * Copies from a file to a writer using the default charset.
      * <p>
      * The writer is not closed.
      * </p>
@@ -477,6 +485,7 @@ public abstract class CopyUtil {
      * @param in the input file (must not be {@literal null})
      * @param out the output file (must not be {@literal null})
      * @return the number of bytes copied
+     * @throws IORuntimeException if an I/O error occurs, or if the input and the output are the same file
      */
     public static long copy(final File in, final File out) {
         assertArgumentNotNull("in", in);
@@ -484,11 +493,11 @@ public abstract class CopyUtil {
 
         final FileInputStream is = InputStreamUtil.create(in);
         try {
-            final FileOutputStream os = OutputStreamUtil.create(out);
-            try {
+            assertNotSameFile(in, out);
+            try (FileOutputStream os = OutputStreamUtil.create(out)) {
                 return copyInternal(is, os);
-            } finally {
-                CloseableUtil.close(os);
+            } catch (final IOException e) {
+                throw new IORuntimeException(e);
             }
         } finally {
             CloseableUtil.close(is);
@@ -496,12 +505,13 @@ public abstract class CopyUtil {
     }
 
     /**
-     * Copies from a file with the specified encoding to a file with the platform default encoding.
+     * Copies from a file with the specified encoding to a file with the default charset.
      *
      * @param in the input file (must not be {@literal null})
      * @param encoding the encoding (must not be {@literal null} or empty)
      * @param out the output file (must not be {@literal null})
      * @return the number of characters copied
+     * @throws IORuntimeException if an I/O error occurs, or if the input and the output are the same file
      */
     public static long copy(final File in, final String encoding, final File out) {
         assertArgumentNotNull("in", in);
@@ -510,11 +520,11 @@ public abstract class CopyUtil {
 
         final Reader is = ReaderUtil.create(in, encoding);
         try {
-            final Writer os = WriterUtil.create(out);
-            try {
+            assertNotSameFile(in, out);
+            try (Writer os = WriterUtil.create(out)) {
                 return copyInternal(wrap(is), wrap(os));
-            } finally {
-                CloseableUtil.close(os);
+            } catch (final IOException e) {
+                throw new IORuntimeException(e);
             }
         } finally {
             CloseableUtil.close(is);
@@ -522,12 +532,13 @@ public abstract class CopyUtil {
     }
 
     /**
-     * Copies from a file with the platform default encoding to a file with the specified encoding.
+     * Copies from a file with the default charset to a file with the specified encoding.
      *
      * @param in the input file (must not be {@literal null})
      * @param out the output file (must not be {@literal null})
      * @param encoding the encoding (must not be {@literal null} or empty)
      * @return the number of characters copied
+     * @throws IORuntimeException if an I/O error occurs, or if the input and the output are the same file
      */
     public static long copy(final File in, final File out, final String encoding) {
         assertArgumentNotNull("in", in);
@@ -536,11 +547,11 @@ public abstract class CopyUtil {
 
         final Reader is = ReaderUtil.create(in);
         try {
-            final Writer os = WriterUtil.create(out, encoding);
-            try {
+            assertNotSameFile(in, out);
+            try (Writer os = WriterUtil.create(out, encoding)) {
                 return copyInternal(wrap(is), wrap(os));
-            } finally {
-                CloseableUtil.close(os);
+            } catch (final IOException e) {
+                throw new IORuntimeException(e);
             }
         } finally {
             CloseableUtil.close(is);
@@ -555,6 +566,7 @@ public abstract class CopyUtil {
      * @param out the output file (must not be {@literal null})
      * @param outputEncoding the output file encoding (must not be {@literal null} or empty)
      * @return the number of characters copied
+     * @throws IORuntimeException if an I/O error occurs, or if the input and the output are the same file
      */
     public static long copy(final File in, final String inputEncoding, final File out, final String outputEncoding) {
         assertArgumentNotNull("in", in);
@@ -564,11 +576,11 @@ public abstract class CopyUtil {
 
         final Reader is = ReaderUtil.create(in, inputEncoding);
         try {
-            final Writer os = WriterUtil.create(out, outputEncoding);
-            try {
+            assertNotSameFile(in, out);
+            try (Writer os = WriterUtil.create(out, outputEncoding)) {
                 return copyInternal(wrap(is), wrap(os));
-            } finally {
-                CloseableUtil.close(os);
+            } catch (final IOException e) {
+                throw new IORuntimeException(e);
             }
         } finally {
             CloseableUtil.close(is);
@@ -579,7 +591,7 @@ public abstract class CopyUtil {
     // from File to StringBuilder
     //
     /**
-     * Copies from a file to a {@link StringBuilder} using the platform default encoding.
+     * Copies from a file to a {@link StringBuilder} using the default charset.
      *
      * @param in the file (must not be {@literal null})
      * @param out the {@link StringBuilder} (must not be {@literal null})
@@ -650,7 +662,7 @@ public abstract class CopyUtil {
     // from URL to Writer
     //
     /**
-     * Copies from a URL to a writer using the platform default encoding.
+     * Copies from a URL to a writer using the default charset.
      * <p>
      * The writer is not closed.
      * </p>
@@ -704,6 +716,7 @@ public abstract class CopyUtil {
      * @param in the URL (must not be {@literal null})
      * @param out the file (must not be {@literal null})
      * @return the number of bytes copied
+     * @throws IORuntimeException if an I/O error occurs, or if the input and the output are the same file
      */
     public static long copy(final URL in, final File out) {
         assertArgumentNotNull("in", in);
@@ -711,11 +724,11 @@ public abstract class CopyUtil {
 
         final InputStream is = URLUtil.openStream(in);
         try {
-            final FileOutputStream os = OutputStreamUtil.create(out);
-            try {
+            assertNotSameFile(in, out);
+            try (FileOutputStream os = OutputStreamUtil.create(out)) {
                 return copyInternal(wrap(is), os);
-            } finally {
-                CloseableUtil.close(os);
+            } catch (final IOException e) {
+                throw new IORuntimeException(e);
             }
         } finally {
             CloseableUtil.close(is);
@@ -723,12 +736,13 @@ public abstract class CopyUtil {
     }
 
     /**
-     * Copies from a URL with the specified encoding to a file with the platform default encoding.
+     * Copies from a URL with the specified encoding to a file with the default charset.
      *
      * @param in the URL (must not be {@literal null})
      * @param encoding the encoding (must not be {@literal null} or empty)
      * @param out the output file (must not be {@literal null})
      * @return the number of characters copied
+     * @throws IORuntimeException if an I/O error occurs, or if the input and the output are the same file
      */
     public static long copy(final URL in, final String encoding, final File out) {
         assertArgumentNotNull("in", in);
@@ -737,11 +751,13 @@ public abstract class CopyUtil {
 
         final InputStream is = URLUtil.openStream(in);
         try {
-            final Writer os = WriterUtil.create(out);
-            try {
-                return copyInternal(ReaderUtil.create(wrap(is), encoding), wrap(os));
-            } finally {
-                CloseableUtil.close(os);
+            assertNotSameFile(in, out);
+            // Created first so that an unknown encoding is reported before the output file is truncated.
+            final Reader reader = ReaderUtil.create(wrap(is), encoding);
+            try (Writer os = WriterUtil.create(out)) {
+                return copyInternal(reader, wrap(os));
+            } catch (final IOException e) {
+                throw new IORuntimeException(e);
             }
         } finally {
             CloseableUtil.close(is);
@@ -749,12 +765,13 @@ public abstract class CopyUtil {
     }
 
     /**
-     * Copies from a URL with the platform default encoding to a file with the specified encoding.
+     * Copies from a URL with the default charset to a file with the specified encoding.
      *
      * @param in the URL (must not be {@literal null})
      * @param out the file (must not be {@literal null})
      * @param encoding the encoding (must not be {@literal null} or empty)
      * @return the number of characters copied
+     * @throws IORuntimeException if an I/O error occurs, or if the input and the output are the same file
      */
     public static long copy(final URL in, final File out, final String encoding) {
         assertArgumentNotNull("in", in);
@@ -763,11 +780,11 @@ public abstract class CopyUtil {
 
         final InputStream is = URLUtil.openStream(in);
         try {
-            final Writer os = WriterUtil.create(out, encoding);
-            try {
+            assertNotSameFile(in, out);
+            try (Writer os = WriterUtil.create(out, encoding)) {
                 return copyInternal(new InputStreamReader(wrap(is)), wrap(os));
-            } finally {
-                CloseableUtil.close(os);
+            } catch (final IOException e) {
+                throw new IORuntimeException(e);
             }
         } finally {
             CloseableUtil.close(is);
@@ -782,6 +799,7 @@ public abstract class CopyUtil {
      * @param out the file (must not be {@literal null})
      * @param outputEncoding the file encoding (must not be {@literal null} or empty)
      * @return the number of characters copied
+     * @throws IORuntimeException if an I/O error occurs, or if the input and the output are the same file
      */
     public static long copy(final URL in, final String inputEncoding, final File out, final String outputEncoding) {
         assertArgumentNotNull("in", in);
@@ -791,11 +809,13 @@ public abstract class CopyUtil {
 
         final InputStream is = URLUtil.openStream(in);
         try {
-            final Writer os = WriterUtil.create(out, outputEncoding);
-            try {
-                return copyInternal(ReaderUtil.create(wrap(is), inputEncoding), wrap(os));
-            } finally {
-                CloseableUtil.close(os);
+            assertNotSameFile(in, out);
+            // Created first so that an unknown encoding is reported before the output file is truncated.
+            final Reader reader = ReaderUtil.create(wrap(is), inputEncoding);
+            try (Writer os = WriterUtil.create(out, outputEncoding)) {
+                return copyInternal(reader, wrap(os));
+            } catch (final IOException e) {
+                throw new IORuntimeException(e);
             }
         } finally {
             CloseableUtil.close(is);
@@ -806,7 +826,7 @@ public abstract class CopyUtil {
     // from URL to StringBuilder
     //
     /**
-     * Copies from a URL to a {@link StringBuilder} using the platform default encoding.
+     * Copies from a URL to a {@link StringBuilder} using the default charset.
      *
      * @param in the URL (must not be {@literal null})
      * @param out the {@link StringBuilder} (must not be {@literal null})
@@ -873,7 +893,7 @@ public abstract class CopyUtil {
     // from bytes to Writer
     //
     /**
-     * Copies from a byte array to a writer using the platform default encoding.
+     * Copies from a byte array to a writer using the default charset.
      * <p>
      * The writer is not closed.
      * </p>
@@ -924,18 +944,17 @@ public abstract class CopyUtil {
         assertArgumentNotNull("in", in);
         assertArgumentNotNull("out", out);
 
-        final FileOutputStream os = OutputStreamUtil.create(out);
-        try {
-            final FileChannel channel = os.getChannel();
-            final ByteBuffer buffer = ByteBuffer.wrap(in);
-            return ChannelUtil.write(channel, buffer);
-        } finally {
-            CloseableUtil.close(os);
+        try (FileOutputStream os = OutputStreamUtil.create(out)) {
+            // Unlike a single FileChannel.write, which may write only a part, this writes everything or fails.
+            os.write(in);
+            return in.length;
+        } catch (final IOException e) {
+            throw new IORuntimeException(e);
         }
     }
 
     /**
-     * Copies from a byte array with the specified encoding to a file with the platform default encoding.
+     * Copies from a byte array with the specified encoding to a file with the default charset.
      *
      * @param in the byte array (must not be {@literal null})
      * @param encoding the encoding (must not be {@literal null} or empty)
@@ -948,16 +967,15 @@ public abstract class CopyUtil {
         assertArgumentNotNull("out", out);
 
         final Reader is = ReaderUtil.create(new ByteArrayInputStream(in), encoding);
-        final Writer os = WriterUtil.create(out);
-        try {
+        try (Writer os = WriterUtil.create(out)) {
             return copyInternal(is, wrap(os));
-        } finally {
-            CloseableUtil.close(os);
+        } catch (final IOException e) {
+            throw new IORuntimeException(e);
         }
     }
 
     /**
-     * Copies from a byte array with the platform default encoding to a file with the specified encoding.
+     * Copies from a byte array with the default charset to a file with the specified encoding.
      *
      * @param in the byte array (must not be {@literal null})
      * @param out the file (must not be {@literal null})
@@ -970,11 +988,10 @@ public abstract class CopyUtil {
         assertArgumentNotEmpty("encoding", encoding);
 
         final Reader is = new InputStreamReader(new ByteArrayInputStream(in));
-        final Writer os = WriterUtil.create(out, encoding);
-        try {
+        try (Writer os = WriterUtil.create(out, encoding)) {
             return copyInternal(is, wrap(os));
-        } finally {
-            CloseableUtil.close(os);
+        } catch (final IOException e) {
+            throw new IORuntimeException(e);
         }
     }
 
@@ -994,11 +1011,10 @@ public abstract class CopyUtil {
         assertArgumentNotEmpty("outputEncoding", outputEncoding);
 
         final Reader is = ReaderUtil.create(new ByteArrayInputStream(in), inputEncoding);
-        final Writer os = WriterUtil.create(out, outputEncoding);
-        try {
+        try (Writer os = WriterUtil.create(out, outputEncoding)) {
             return copyInternal(is, wrap(os));
-        } finally {
-            CloseableUtil.close(os);
+        } catch (final IOException e) {
+            throw new IORuntimeException(e);
         }
     }
 
@@ -1006,7 +1022,7 @@ public abstract class CopyUtil {
     // from bytes to StringBuilder
     //
     /**
-     * Copies from a byte array to a {@link StringBuilder} using the platform default encoding.
+     * Copies from a byte array to a {@link StringBuilder} using the default charset.
      *
      * @param in the byte array (must not be {@literal null})
      * @param out the {@link StringBuilder} (must not be {@literal null})
@@ -1021,7 +1037,7 @@ public abstract class CopyUtil {
     }
 
     /**
-     * Copies from a byte array with the specified encoding to a {@link StringBuilder} using the platform default encoding.
+     * Copies from a byte array with the specified encoding to a {@link StringBuilder}.
      *
      * @param in the byte array (must not be {@literal null})
      * @param out the {@link StringBuilder} (must not be {@literal null})
@@ -1041,7 +1057,7 @@ public abstract class CopyUtil {
     // from String to OutputStream
     //
     /**
-     * Copies a string to an output stream using the platform default encoding.
+     * Copies a string to an output stream using the default charset.
      * <p>
      * The output stream is not closed.
      * </p>
@@ -1054,8 +1070,11 @@ public abstract class CopyUtil {
         assertArgumentNotNull("in", in);
         assertArgumentNotNull("out", out);
 
-        final Writer os = new OutputStreamWriter(wrap(out));
-        return copyInternal(new StringReader(in), os);
+        try (Writer os = new OutputStreamWriter(new NonClosingOutputStream(wrap(out)))) {
+            return copyInternal(new StringReader(in), os);
+        } catch (final IOException e) {
+            throw new IORuntimeException(e);
+        }
     }
 
     /**
@@ -1074,8 +1093,11 @@ public abstract class CopyUtil {
         assertArgumentNotNull("out", out);
         assertArgumentNotEmpty("encoding", encoding);
 
-        final Writer os = WriterUtil.create(wrap(out), encoding);
-        return copyInternal(new StringReader(in), os);
+        try (Writer os = WriterUtil.create(new NonClosingOutputStream(wrap(out)), encoding)) {
+            return copyInternal(new StringReader(in), os);
+        } catch (final IOException e) {
+            throw new IORuntimeException(e);
+        }
     }
 
     // ////////////////////////////////////////////////////////////////
@@ -1102,7 +1124,7 @@ public abstract class CopyUtil {
     // from String to File
     //
     /**
-     * Copies a string to a file using the platform default encoding.
+     * Copies a string to a file using the default charset.
      *
      * @param in the string (must not be {@literal null})
      * @param out the file (must not be {@literal null})
@@ -1112,11 +1134,10 @@ public abstract class CopyUtil {
         assertArgumentNotNull("in", in);
         assertArgumentNotNull("out", out);
 
-        final Writer os = WriterUtil.create(out);
-        try {
+        try (Writer os = WriterUtil.create(out)) {
             return copyInternal(new StringReader(in), wrap(os));
-        } finally {
-            CloseableUtil.close(os);
+        } catch (final IOException e) {
+            throw new IORuntimeException(e);
         }
     }
 
@@ -1133,11 +1154,10 @@ public abstract class CopyUtil {
         assertArgumentNotNull("out", out);
         assertArgumentNotEmpty("encoding", encoding);
 
-        final Writer os = WriterUtil.create(out, encoding);
-        try {
+        try (Writer os = WriterUtil.create(out, encoding)) {
             return copyInternal(new StringReader(in), wrap(os));
-        } finally {
-            CloseableUtil.close(os);
+        } catch (final IOException e) {
+            throw new IORuntimeException(e);
         }
     }
 
@@ -1181,22 +1201,8 @@ public abstract class CopyUtil {
      * @return the number of bytes copied
      */
     protected static long copyInternal(final FileInputStream in, final OutputStream out) {
-        try {
-            final FileChannel channel = in.getChannel();
-            final ByteBuffer buffer = ByteBuffer.allocate(DEFAULT_BUF_SIZE);
-            final byte[] buf = buffer.array();
-            int len;
-            long amount = 0;
-            while ((len = ChannelUtil.read(channel, buffer, amount)) != -1) {
-                out.write(buf, 0, len);
-                buffer.clear();
-                amount += len;
-            }
-            out.flush();
-            return amount;
-        } catch (final IOException e) {
-            throw new IORuntimeException(e);
-        }
+        // Read through the stream, not its channel: it starts at the current position and also works for a pipe.
+        return copyInternal((InputStream) in, out);
     }
 
     /**
@@ -1226,8 +1232,59 @@ public abstract class CopyUtil {
      */
     protected static long copyInternal(final FileInputStream in, final FileOutputStream out) {
         final FileChannel ic = in.getChannel();
-        final FileChannel oc = out.getChannel();
-        return ChannelUtil.transfer(ic, oc);
+        final long size = ChannelUtil.size(ic);
+        final long start = size > 0 ? positionOf(ic) : -1L;
+        if (start < 0) {
+            // A pipe, or a file which reports no size such as those under /proc.
+            return copyInternal((InputStream) in, (OutputStream) out);
+        }
+        try {
+            final FileChannel oc = out.getChannel();
+            long position = start;
+            while (position < size) {
+                final long transferred = ic.transferTo(position, size - position, oc);
+                if (transferred <= 0) {
+                    break;
+                }
+                position += transferred;
+            }
+            // transferTo does not move the source, so leave the stream where the copy ended.
+            ic.position(position);
+            if (position < size) {
+                return position - start + copyInternal((InputStream) in, (OutputStream) out);
+            }
+            return position - start;
+        } catch (final IOException e) {
+            throw new IORuntimeException(e);
+        }
+    }
+
+    /**
+     * Returns the position of the channel, or -1 if the channel is not seekable.
+     */
+    private static long positionOf(final FileChannel channel) {
+        try {
+            return channel.position();
+        } catch (final IOException e) {
+            return -1L; // "Illegal seek"
+        }
+    }
+
+    private static void assertNotSameFile(final URL in, final File out) {
+        if ("file".equals(in.getProtocol())) {
+            assertNotSameFile(URLUtil.toFile(in), out);
+        }
+    }
+
+    /** Opening the output truncates it, which would destroy the input if both are the same file. */
+    private static void assertNotSameFile(final File in, final File out) {
+        try {
+            if (in.exists() && out.exists() && Files.isSameFile(in.toPath(), out.toPath())) {
+                throw new IORuntimeException(new IOException("Input and output are the same file: " + in));
+            }
+        } catch (final IOException e) {
+            throw new IORuntimeException(e);
+        }
     }
 
     /**
@@ -1340,6 +1397,24 @@ public abstract class CopyUtil {
             return writer;
         }
         return new BufferedWriter(writer, DEFAULT_BUF_SIZE);
+    }
+
+    /** Lets a writer be closed, to finish its encoder, while the underlying stream stays open. */
+    private static final class NonClosingOutputStream extends FilterOutputStream {
+
+        NonClosingOutputStream(final OutputStream out) {
+            super(out);
+        }
+
+        @Override
+        public void write(final byte[] b, final int off, final int len) throws IOException {
+            out.write(b, off, len);
+        }
+
+        @Override
+        public void close() throws IOException {
+            out.flush();
+        }
     }
 
 }

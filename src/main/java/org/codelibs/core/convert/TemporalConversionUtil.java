@@ -25,6 +25,7 @@ import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.time.OffsetDateTime;
 import java.time.ZoneId;
+import java.time.ZoneOffset;
 import java.time.ZonedDateTime;
 import java.time.format.DateTimeParseException;
 import java.util.Calendar;
@@ -44,7 +45,10 @@ import org.codelibs.core.exception.ParseRuntimeException;
  * </p>
  * <ul>
  * <li>The target {@code java.time} type itself (returned as-is).</li>
- * <li>{@link Instant}, treated as an absolute point on the time line.</li>
+ * <li>{@link Instant}, {@link OffsetDateTime} and {@link ZonedDateTime}, treated as absolute points on the time line. An
+ * {@link OffsetDateTime} converted to a {@link ZonedDateTime}, and the reverse, keeps its offset.</li>
+ * <li>{@link LocalDateTime}, when converting to {@link LocalDate} or {@link LocalTime}.</li>
+ * <li>{@link LocalDate}, when converting to {@link LocalDateTime} (the start of the day).</li>
  * <li>{@link Date} (including {@link java.sql.Timestamp}, {@link java.sql.Date}, and {@link java.sql.Time}), converted from its millisecond
  * value. {@link java.sql.Timestamp} additionally preserves nanosecond precision.</li>
  * <li>{@link Calendar}, converted from its instant.</li>
@@ -56,10 +60,10 @@ import org.codelibs.core.exception.ParseRuntimeException;
  * {@link Object#toString()} representation, and a {@link ParseRuntimeException} is thrown when it cannot be parsed.
  * </p>
  * <p>
- * Converting from an absolute point on the time line (a {@link Date}, {@link Calendar}, {@link Instant}, or epoch milliseconds) to a
- * zone-dependent type requires a {@link ZoneId}. The overloads that do not take a {@link ZoneId} use {@link ZoneId#systemDefault()}. The
- * zone is not used when the source is a {@link String}, because ISO-8601 strings already carry their own zone or offset information (or none
- * at all).
+ * Converting from an absolute point on the time line (a {@link Date}, {@link Calendar}, {@link Instant}, {@link OffsetDateTime},
+ * {@link ZonedDateTime}, or epoch milliseconds) to a zone-dependent type requires a {@link ZoneId}. The overloads that do not take a
+ * {@link ZoneId} use {@link ZoneId#systemDefault()}. The zone is not used when the source is a {@link String}, because ISO-8601 strings
+ * already carry their own zone or offset information (or none at all).
  * </p>
  *
  * @author shinsuke
@@ -103,6 +107,13 @@ public abstract class TemporalConversionUtil {
         if (src instanceof LocalDate) {
             return (LocalDate) src;
         }
+        // its own calendar differs from the one of java.time before 1582
+        if (src instanceof final java.sql.Date date && zoneId.equals(ZoneId.systemDefault())) {
+            return date.toLocalDate();
+        }
+        if (src instanceof final LocalDateTime dateTime) {
+            return dateTime.toLocalDate();
+        }
         final Instant instant = toEpochInstant(src);
         if (instant != null) {
             return instant.atZone(zoneId).toLocalDate();
@@ -114,7 +125,7 @@ public abstract class TemporalConversionUtil {
         try {
             return LocalDate.parse(str);
         } catch (final DateTimeParseException e) {
-            throw new ParseRuntimeException(str);
+            throw parseFailure(str, e);
         }
     }
 
@@ -146,6 +157,9 @@ public abstract class TemporalConversionUtil {
         if (src instanceof LocalDateTime) {
             return (LocalDateTime) src;
         }
+        if (src instanceof final LocalDate date) {
+            return date.atStartOfDay();
+        }
         final Instant instant = toEpochInstant(src);
         if (instant != null) {
             return LocalDateTime.ofInstant(instant, zoneId);
@@ -157,7 +171,7 @@ public abstract class TemporalConversionUtil {
         try {
             return LocalDateTime.parse(str);
         } catch (final DateTimeParseException e) {
-            throw new ParseRuntimeException(str);
+            throw parseFailure(str, e);
         }
     }
 
@@ -189,6 +203,9 @@ public abstract class TemporalConversionUtil {
         if (src instanceof LocalTime) {
             return (LocalTime) src;
         }
+        if (src instanceof final LocalDateTime dateTime) {
+            return dateTime.toLocalTime();
+        }
         final Instant instant = toEpochInstant(src);
         if (instant != null) {
             return instant.atZone(zoneId).toLocalTime();
@@ -200,7 +217,7 @@ public abstract class TemporalConversionUtil {
         try {
             return LocalTime.parse(str);
         } catch (final DateTimeParseException e) {
-            throw new ParseRuntimeException(str);
+            throw parseFailure(str, e);
         }
     }
 
@@ -229,7 +246,7 @@ public abstract class TemporalConversionUtil {
         try {
             return Instant.parse(str);
         } catch (final DateTimeParseException e) {
-            throw new ParseRuntimeException(str);
+            throw parseFailure(str, e);
         }
     }
 
@@ -261,6 +278,9 @@ public abstract class TemporalConversionUtil {
         if (src instanceof OffsetDateTime) {
             return (OffsetDateTime) src;
         }
+        if (src instanceof final ZonedDateTime dateTime) {
+            return dateTime.toOffsetDateTime();
+        }
         final Instant instant = toEpochInstant(src);
         if (instant != null) {
             return OffsetDateTime.ofInstant(instant, zoneId);
@@ -272,7 +292,7 @@ public abstract class TemporalConversionUtil {
         try {
             return OffsetDateTime.parse(str);
         } catch (final DateTimeParseException e) {
-            throw new ParseRuntimeException(str);
+            throw parseFailure(str, e);
         }
     }
 
@@ -304,6 +324,9 @@ public abstract class TemporalConversionUtil {
         if (src instanceof ZonedDateTime) {
             return (ZonedDateTime) src;
         }
+        if (src instanceof final OffsetDateTime dateTime) {
+            return dateTime.toZonedDateTime();
+        }
         final Instant instant = toEpochInstant(src);
         if (instant != null) {
             return ZonedDateTime.ofInstant(instant, zoneId);
@@ -315,17 +338,17 @@ public abstract class TemporalConversionUtil {
         try {
             return ZonedDateTime.parse(str);
         } catch (final DateTimeParseException e) {
-            throw new ParseRuntimeException(str);
+            throw parseFailure(str, e);
         }
     }
 
     /**
      * Returns the {@link Instant} for a source object that represents an absolute point on the time line.
      * <p>
-     * Handles {@link Instant}, {@link Timestamp} (preserving nanosecond precision), {@link Date} (via its millisecond value, which is safe
-     * for {@link java.sql.Date} and {@link java.sql.Time} whose {@code toInstant} is unsupported), {@link Calendar}, and {@link Number}
-     * (interpreted as epoch milliseconds). Returns {@literal null} for any other type, including {@link String}, so the caller can fall
-     * back to string parsing.
+     * Handles {@link Instant}, {@link OffsetDateTime}, {@link ZonedDateTime}, {@link Timestamp} (preserving nanosecond precision),
+     * {@link Date} (via its millisecond value, which is safe for {@link java.sql.Date} and {@link java.sql.Time} whose {@code toInstant}
+     * is unsupported), {@link Calendar}, and {@link Number} (interpreted as epoch milliseconds). Returns {@literal null} for any other
+     * type, including {@link String}, so the caller can fall back to string parsing.
      * </p>
      *
      * @param src
@@ -335,6 +358,12 @@ public abstract class TemporalConversionUtil {
     protected static Instant toEpochInstant(final Object src) {
         if (src instanceof Instant) {
             return (Instant) src;
+        }
+        if (src instanceof final OffsetDateTime dateTime) {
+            return dateTime.toInstant();
+        }
+        if (src instanceof final ZonedDateTime dateTime) {
+            return dateTime.toInstant();
         }
         if (src instanceof Timestamp) {
             return ((Timestamp) src).toInstant();
@@ -349,6 +378,44 @@ public abstract class TemporalConversionUtil {
             return Instant.ofEpochMilli(((Number) src).longValue());
         }
         return null;
+    }
+
+    /**
+     * Returns the instant of a {@code java.time} source of the legacy date converters, or {@literal null} for any other type. Local types
+     * are taken to be in the system default time zone.
+     */
+    static Instant toInstantOfJavaTime(final Object src) {
+        try {
+            final Instant instant = switch (src) {
+            case Instant value -> value;
+            case OffsetDateTime dateTime -> dateTime.toInstant();
+            case ZonedDateTime dateTime -> dateTime.toInstant();
+            case LocalDateTime dateTime -> toInstantOfLocal(dateTime);
+            case LocalDate date -> toInstantOfLocal(date.atStartOfDay());
+            default -> null;
+            };
+            if (instant != null) {
+                instant.toEpochMilli(); // fails for a value that no legacy date can hold
+            }
+            return instant;
+        } catch (final ArithmeticException e) {
+            final ParseRuntimeException failure = new ParseRuntimeException(src.toString());
+            failure.initCause(e);
+            throw failure;
+        }
+    }
+
+    // Keeps the local fields, as java.sql.Timestamp.valueOf does. The calendar of the legacy classes differs from the one
+    // of java.time before 1582, and old time zone offsets differ as well.
+    private static Instant toInstantOfLocal(final LocalDateTime dateTime) {
+        dateTime.toInstant(ZoneOffset.UTC).toEpochMilli(); // Timestamp.valueOf would overflow silently
+        return Timestamp.valueOf(dateTime).toInstant();
+    }
+
+    private static ParseRuntimeException parseFailure(final String str, final DateTimeParseException cause) {
+        final ParseRuntimeException e = new ParseRuntimeException(str);
+        e.initCause(cause);
+        return e;
     }
 
 }

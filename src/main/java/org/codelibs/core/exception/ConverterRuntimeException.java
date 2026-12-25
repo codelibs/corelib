@@ -17,6 +17,8 @@ package org.codelibs.core.exception;
 
 import static org.codelibs.core.collection.ArrayUtil.asArray;
 
+import java.util.Date;
+
 import org.codelibs.core.beans.Converter;
 
 /**
@@ -36,6 +38,7 @@ public class ConverterRuntimeException extends ClRuntimeException {
     /**
      * The value that caused the conversion error.
      */
+    @SuppressWarnings("serial") // serializable as long as the value is
     private final Object value;
 
     /**
@@ -49,7 +52,7 @@ public class ConverterRuntimeException extends ClRuntimeException {
      *            Cause
      */
     public ConverterRuntimeException(final String propertyName, final Object value, final Throwable cause) {
-        super("ECL0097", asArray(propertyName, value, cause), cause);
+        super("ECL0097", asArray(propertyName, toMessageArgument(value), cause), cause);
         this.propertyName = propertyName;
         this.value = value;
     }
@@ -70,6 +73,11 @@ public class ConverterRuntimeException extends ClRuntimeException {
      */
     public Object getValue() {
         return value;
+    }
+
+    // MessageFormat formats numbers and dates for the locale (0.0001 becomes "0"), which hides the value that failed.
+    private static Object toMessageArgument(final Object value) {
+        return value instanceof Number || value instanceof Date ? value.toString() : value;
     }
 
 }

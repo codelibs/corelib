@@ -39,9 +39,10 @@ public abstract class DocumentBuilderFactoryUtil {
     }
 
     /**
-     * Returns a new instance of {@link DocumentBuilderFactory}.
+     * Returns a new instance of {@link DocumentBuilderFactory} that does not allow external access.
      *
      * @return A new instance of {@link DocumentBuilderFactory}.
+     * @see #newInstance(boolean)
      */
     public static DocumentBuilderFactory newInstance() {
         return newInstance(false);
@@ -49,25 +50,46 @@ public abstract class DocumentBuilderFactoryUtil {
 
     /**
      * Returns a new instance of {@link DocumentBuilderFactory}.
+     * <p>
+     * Secure processing is always enabled. If external access is not allowed and the parser does not support the
+     * JAXP properties that restrict it (e.g. Apache Xerces), external entities and the external DTD are not loaded.
+     * That does not cover validation: such a parser still loads the DTD or schema of a document if the caller turns
+     * validation on.
+     * </p>
      *
      * @param external
-     *            If {@code true}, external access is allowed.
+     *            If {@code true}, external access is allowed. Use it only for trusted documents.
      * @return A new instance of {@link DocumentBuilderFactory}.
+     * @throws ParserConfigurationRuntimeException
+     *             If the parser cannot be configured
      */
     public static DocumentBuilderFactory newInstance(final boolean external) {
         final DocumentBuilderFactory factory = DocumentBuilderFactory.newInstance();
-        if (!external) {
-            try {
-                factory.setAttribute(XMLConstants.ACCESS_EXTERNAL_DTD, "");
-                factory.setAttribute(XMLConstants.ACCESS_EXTERNAL_SCHEMA, "");
-            } catch (final Exception e) {
-                if (logger.isDebugEnabled()) {
-                    logger.debug("Failed to set a property.", e);
-                }
-            }
-        }
         try {
             factory.setFeature(XMLConstants.FEATURE_SECURE_PROCESSING, true);
+            if (external) {
+                // secure processing turns external access off on the JDK parser
+                try {
+                    factory.setAttribute(XMLConstants.ACCESS_EXTERNAL_DTD, "all");
+                    factory.setAttribute(XMLConstants.ACCESS_EXTERNAL_SCHEMA, "all");
+                } catch (final IllegalArgumentException e) {
+                    if (logger.isDebugEnabled()) {
+                        logger.debug("Failed to set a property.", e);
+                    }
+                }
+            } else {
+                try {
+                    factory.setAttribute(XMLConstants.ACCESS_EXTERNAL_DTD, "");
+                    factory.setAttribute(XMLConstants.ACCESS_EXTERNAL_SCHEMA, "");
+                } catch (final IllegalArgumentException e) {
+                    if (logger.isDebugEnabled()) {
+                        logger.debug("Failed to set a property.", e);
+                    }
+                    factory.setFeature("http://xml.org/sax/features/external-general-entities", false);
+                    factory.setFeature("http://xml.org/sax/features/external-parameter-entities", false);
+                    factory.setFeature("http://apache.org/xml/features/nonvalidating/load-external-dtd", false);
+                }
+            }
         } catch (final ParserConfigurationException e) {
             throw new ParserConfigurationRuntimeException(e);
         }

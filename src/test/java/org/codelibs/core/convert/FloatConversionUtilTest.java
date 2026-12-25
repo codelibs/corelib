@@ -15,6 +15,8 @@
  */
 package org.codelibs.core.convert;
 
+import java.util.Date;
+
 import junit.framework.TestCase;
 
 /**
@@ -49,5 +51,20 @@ public class FloatConversionUtilTest extends TestCase {
      */
     public void testToFloatForEmptyString() throws Exception {
         assertNull(FloatConversionUtil.toFloat(""));
+    }
+
+    public void testToFloatForBoolean() throws Exception {
+        assertEquals(Float.valueOf(1), FloatConversionUtil.toFloat(Boolean.TRUE));
+        assertEquals(0f, FloatConversionUtil.toPrimitiveFloat(Boolean.FALSE), 0);
+        assertEquals(1f, FloatConversionUtil.toPrimitiveFloat(Boolean.TRUE), 0);
+    }
+
+    public void testToFloatFromOtherTypes() throws Exception {
+        assertNull(FloatConversionUtil.toFloat(null));
+        assertEquals(0f, FloatConversionUtil.toPrimitiveFloat(null), 0);
+        assertEquals(Float.valueOf(10), FloatConversionUtil.toFloat(Integer.valueOf(10)));
+        assertEquals(Float.valueOf(1000), FloatConversionUtil.toFloat(new Date(1000L)));
+        assertEquals(1000f, FloatConversionUtil.toPrimitiveFloat(new Date(1000L)), 0);
+        assertEquals(12f, FloatConversionUtil.toPrimitiveFloat(new StringBuilder("12")), 0);
     }
 }

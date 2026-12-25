@@ -17,12 +17,14 @@ package org.codelibs.core.lang;
 
 import static org.hamcrest.CoreMatchers.is;
 import static org.hamcrest.CoreMatchers.nullValue;
-import static org.junit.Assert.assertThat;
+import static org.hamcrest.MatcherAssert.assertThat;
 
 import java.lang.annotation.Annotation;
 import java.lang.reflect.Method;
 import java.util.Map;
+import java.util.Set;
 
+import org.codelibs.core.lang.fixture.PackagePrivateAnnotationFixture;
 import org.junit.Test;
 
 /**
@@ -42,6 +44,16 @@ public class AnnotationUtilTest {
         assertThat((String) props.get("aaa"), is("123"));
         assertThat((String) props.get("bbb"), is("3"));
         assertThat(props.get("ccc"), is(nullValue()));
+        assertThat(props.keySet(), is(Set.of("aaa", "bbb")));
+    }
+
+    /**
+     * An annotation type which is not public can be read too.
+     */
+    @Test
+    public void testGetProperties_packagePrivateAnnotation() {
+        final Map<String, Object> props = AnnotationUtil.getProperties(PackagePrivateAnnotationFixture.annotation());
+        assertThat(props, is(Map.of("a", "x", "n", 1)));
     }
 
 }

@@ -86,9 +86,9 @@ public interface PropertyDesc {
     boolean isWritable();
 
     /**
-     * Returns the public field recognized as a property.
+     * Returns the instance field with the property name, public or not.
      *
-     * @return the public field recognized as a property
+     * @return the instance field with the property name, or {@literal null} if there is none
      */
     Field getField();
 
@@ -139,9 +139,10 @@ public interface PropertyDesc {
     boolean isParameterized();
 
     /**
-     * Returns the information if this property is parameterized.
+     * Returns the descriptor of the property type. Use {@link #isParameterized()} to see whether the type has type
+     * arguments.
      *
-     * @return the information if this property is parameterized, otherwise {@literal null}
+     * @return the descriptor of the property type
      */
     ParameterizedClassDesc getParameterizedClassDesc();
 

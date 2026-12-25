@@ -15,12 +15,16 @@
  */
 package org.codelibs.core.lang;
 
+import static org.junit.Assert.assertThrows;
+
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.util.HashMap;
 import java.util.Map;
 
 import junit.framework.TestCase;
+
+import org.codelibs.core.exception.NullArgumentException;
 
 /**
  * @author shot
@@ -33,18 +37,30 @@ public class ModifierUtilTest extends TestCase {
     public void testIsPublic() throws Exception {
         final Field f = Hoge.class.getDeclaredField("s");
         assertTrue(ModifierUtil.isPublicStaticFinalField(f));
-        final Method m = Hoge.class.getDeclaredMethod("hoge", new Class[] {});
+        final Method m = Hoge.class.getDeclaredMethod("hoge", new Class<?>[] {});
         assertTrue(ModifierUtil.isPublic(m));
     }
 
     /**
      * @throws Exception
      */
+    @SuppressWarnings("deprecation")
     public void testIsInstanceField() throws Exception {
         Field f = Hoge.class.getDeclaredField("aaa");
         assertTrue(ModifierUtil.isInstanceField(f));
         f = Hoge.class.getDeclaredField("s");
         assertFalse(ModifierUtil.isInstanceField(f));
+        f = Hoge.class.getDeclaredField("ccc");
+        assertFalse(ModifierUtil.isInstanceField(f));
+        assertTrue(FieldUtil.isInstanceField(f));
+    }
+
+    /**
+     * @throws Exception
+     */
+    public void testNullArgument() throws Exception {
+        assertThrows(NullArgumentException.class, () -> ModifierUtil.isFinal((Method) null));
+        assertThrows(NullArgumentException.class, () -> ModifierUtil.isTransient((Field) null));
     }
 
     /**
@@ -91,5 +107,10 @@ public class ModifierUtilTest extends TestCase {
          *
          */
         public transient String bbb;
+
+        /**
+         *
+         */
+        public final String ccc = "";
     }
 }

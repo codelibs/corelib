@@ -92,7 +92,10 @@ public class ClassIterator implements Iterator<Class<?>> {
      */
     public ClassIterator(final Class<?> clazz, final boolean includeObject) {
         assertArgumentNotNull("clazz", clazz);
-        assertArgument("clazz", !clazz.isInterface(), MessageFormatter.getSimpleMessage("ECL0103", clazz));
+        // Build the message only on failure: it needs a resource bundle lookup and a MessageFormat.
+        if (clazz.isInterface()) {
+            assertArgument("clazz", false, MessageFormatter.getSimpleMessage("ECL0103", clazz));
+        }
 
         this.clazz = clazz;
         this.includeObject = includeObject;

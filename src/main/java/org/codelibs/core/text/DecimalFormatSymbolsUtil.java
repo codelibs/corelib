@@ -15,12 +15,12 @@
  */
 package org.codelibs.core.text;
 
-import static org.codelibs.core.collection.CollectionsUtil.newConcurrentHashMap;
 import static org.codelibs.core.misc.AssertionUtil.assertArgumentNotNull;
 
 import java.text.DecimalFormatSymbols;
 import java.util.Locale;
 import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 
 import org.codelibs.core.misc.LocaleUtil;
 
@@ -31,7 +31,7 @@ import org.codelibs.core.misc.LocaleUtil;
  */
 public abstract class DecimalFormatSymbolsUtil {
 
-    private static final Map<Locale, DecimalFormatSymbols> CACHE = newConcurrentHashMap();
+    private static final Map<Locale, DecimalFormatSymbols> CACHE = new ConcurrentHashMap<>();
 
     /**
      * Do not instantiate.
@@ -58,13 +58,8 @@ public abstract class DecimalFormatSymbolsUtil {
     public static DecimalFormatSymbols getDecimalFormatSymbols(final Locale locale) {
         assertArgumentNotNull("locale", locale);
 
-        DecimalFormatSymbols symbols = CACHE.get(locale);
-        if (symbols == null) {
-            symbols = new DecimalFormatSymbols(locale);
-            CACHE.put(locale, symbols);
-        }
         // Return a defensive copy so that callers cannot mutate the shared cached instance.
-        return (DecimalFormatSymbols) symbols.clone();
+        return (DecimalFormatSymbols) CACHE.computeIfAbsent(locale, DecimalFormatSymbols::getInstance).clone();
     }
 
 }

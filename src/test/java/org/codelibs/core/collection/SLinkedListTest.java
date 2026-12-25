@@ -17,9 +17,10 @@ package org.codelibs.core.collection;
 
 import static org.hamcrest.CoreMatchers.is;
 import static org.hamcrest.CoreMatchers.not;
-import static org.hamcrest.CoreMatchers.notNullValue;
 import static org.hamcrest.CoreMatchers.nullValue;
-import static org.junit.Assert.assertThat;
+import static org.hamcrest.CoreMatchers.sameInstance;
+import static org.hamcrest.MatcherAssert.assertThat;
+import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.fail;
 
 import java.util.NoSuchElementException;
@@ -31,6 +32,7 @@ import org.junit.Test;
 /**
  * @author higa
  */
+@SuppressWarnings("deprecation")
 public class SLinkedListTest {
 
     private final SLinkedList<String> list = new SLinkedList<String>();
@@ -250,7 +252,10 @@ public class SLinkedListTest {
         list.addLast("1");
         list.addLast("2");
         list.addLast("3");
-        assertThat(SerializeUtil.serialize(list), is(notNullValue()));
+        @SuppressWarnings("unchecked")
+        final SLinkedList<String> copy = (SLinkedList<String>) SerializeUtil.serialize(list);
+        assertThat(copy.size(), is(3));
+        assertArrayEquals(new Object[] { "1", "2", "3" }, copy.toArray());
     }
 
     /**
@@ -315,6 +320,77 @@ public class SLinkedListTest {
         assertThat(list.indexOf("2"), is(2));
         assertThat(list.indexOf("3"), is(3));
         assertThat(list.indexOf("4"), is(-1));
+    }
+
+    /**
+     * @throws Exception
+     */
+    @Test
+    public void testToArray() throws Exception {
+        list.addLast("1");
+        list.addLast("2");
+        assertArrayEquals(new Object[] { "1", "2" }, list.toArray());
+        assertArrayEquals(new String[] { "1", "2" }, list.toArray(new String[0]));
+        final String[] longer = { "a", "b", "c" };
+        assertThat(list.toArray(longer), is(sameInstance(longer)));
+        assertArrayEquals(new String[] { "1", "2", null }, longer);
+    }
+
+    /**
+     * @throws Exception
+     */
+    @Test
+    public void testClone() throws Exception {
+        list.addLast("1");
+        @SuppressWarnings("unchecked")
+        final SLinkedList<String> copy = (SLinkedList<String>) list.clone();
+        copy.addLast("2");
+        assertArrayEquals(new Object[] { "1" }, list.toArray());
+        assertArrayEquals(new Object[] { "1", "2" }, copy.toArray());
+    }
+
+    /**
+     * @throws Exception
+     */
+    @Test
+    public void testReturnedElements() throws Exception {
+        list.addLast("1");
+        list.addLast("2");
+        assertThat(list.set(0, "3"), is("1"));
+        assertThat(list.remove(1), is((Object) "2"));
+        assertArrayEquals(new Object[] { "3" }, list.toArray());
+    }
+
+    /**
+     * @throws Exception
+     */
+    @Test
+    public void testEntryRemoveTwice() throws Exception {
+        list.addLast("1");
+        list.addLast("2");
+        list.addLast("3");
+        final SLinkedList<String>.Entry e = list.getFirstEntry();
+        e.remove();
+        e.remove();
+        assertThat(list.size(), is(2));
+        assertArrayEquals(new Object[] { "2", "3" }, list.toArray());
+    }
+
+    /**
+     * @throws Exception
+     */
+    @Test
+    public void testEntryRemoveAfterClear() throws Exception {
+        list.addLast("1");
+        list.addLast("2");
+        final SLinkedList<String>.Entry e = list.getLastEntry();
+        list.clear();
+        e.remove();
+        assertThat(list.size(), is(0));
+        list.addLast("3");
+        e.remove();
+        assertThat(list.size(), is(1));
+        assertArrayEquals(new Object[] { "3" }, list.toArray());
     }
 
 }

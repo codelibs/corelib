@@ -40,7 +40,8 @@ public abstract class ThreadUtil {
      * @param millis
      *            the length of time to sleep in milliseconds
      * @throws InterruptedRuntimeException
-     *             if any thread has interrupted the current thread.
+     *             if any thread has interrupted the current thread. The interrupt status of the current thread is cleared
+     *             when this exception is thrown.
      */
     public static void sleep(final long millis) {
         if (millis < 1L) {
@@ -56,6 +57,10 @@ public abstract class ThreadUtil {
     /**
      * Causes the currently executing thread to sleep (temporarily cease execution) for the specified number of milliseconds.
      * Any {@link InterruptedException} is caught and logged at debug level.
+     * <p>
+     * An interrupt ends the sleep early and is discarded: the interrupt status is cleared and the caller is not told.
+     * Use {@link #sleep(long)} when the caller must stop on interruption.
+     * </p>
      *
      * @param millis
      *            the length of time to sleep in milliseconds

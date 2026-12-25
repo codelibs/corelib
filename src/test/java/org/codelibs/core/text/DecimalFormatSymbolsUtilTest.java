@@ -31,8 +31,8 @@ public class DecimalFormatSymbolsUtilTest extends TestCase {
      */
     public void testGetDecimalFormatSymbols() throws Exception {
         final DecimalFormatSymbols symbols = DecimalFormatSymbolsUtil.getDecimalFormatSymbols(Locale.GERMAN);
-        System.out.println("DecimalSeparator:" + symbols.getDecimalSeparator());
-        System.out.println("GroupingSeparator:" + symbols.getGroupingSeparator());
+        assertEquals(',', symbols.getDecimalSeparator());
+        assertEquals('.', symbols.getGroupingSeparator());
     }
 
     /**

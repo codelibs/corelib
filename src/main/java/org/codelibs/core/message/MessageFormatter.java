@@ -19,6 +19,7 @@ import static org.codelibs.core.lang.StringUtil.isEmpty;
 
 import java.text.MessageFormat;
 import java.util.ResourceBundle;
+import java.util.StringJoiner;
 
 import org.codelibs.core.io.ResourceBundleUtil;
 import org.codelibs.core.misc.DisposableUtil;
@@ -85,7 +86,8 @@ public abstract class MessageFormatter {
         try {
             final String pattern = getPattern(messageCode);
             if (pattern != null) {
-                return MessageFormat.format(pattern, args);
+                // Numbers and dates in the arguments are formatted for the same locale as the pattern.
+                return new MessageFormat(pattern, LocaleUtil.getDefault()).format(args);
             }
             return getNoPatternMessage(args);
         } catch (final Throwable ignore) {
@@ -156,25 +158,33 @@ public abstract class MessageFormatter {
         if (args == null || args.length == 0) {
             return "";
         }
-        final StringBuilder buffer = new StringBuilder();
+        final StringJoiner joiner = new StringJoiner(", ");
         for (final Object arg : args) {
-            buffer.append(arg + ", ");
+            try {
+                joiner.add(String.valueOf(arg));
+            } catch (final RuntimeException e) {
+                // This message is often part of another exception, so a broken toString() must not replace it.
+                joiner.add(arg.getClass().getName());
+            }
         }
-        buffer.setLength(buffer.length() - ", ".length());
-        return new String(buffer);
+        return joiner.toString();
     }
 
     /**
      * Initializes the class.
      */
-    protected static synchronized void initialize() {
-        if (!initialized) {
-            DisposableUtil.add(() -> {
-                ResourceBundle.clearCache();
-                initialized = false;
-            });
+    protected static void initialize() {
+        synchronized (MessageFormatter.class) {
+            if (initialized) {
+                return;
+            }
             initialized = true;
         }
+        // Registered outside the synchronized block, because DisposableUtil has its own lock.
+        DisposableUtil.add(() -> {
+            ResourceBundle.clearCache();
+            initialized = false;
+        });
     }
 
 }

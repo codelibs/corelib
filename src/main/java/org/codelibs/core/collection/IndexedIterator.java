@@ -70,11 +70,14 @@ public class IndexedIterator<T> implements Iterator<Indexed<T>> {
      */
     public static <T> Iterable<Indexed<T>> indexed(final Iterable<T> iterable) {
         assertArgumentNotNull("iterable", iterable);
-        return indexed(iterable.iterator());
+        return () -> new IndexedIterator<>(iterable.iterator());
     }
 
     /**
      * Returns an {@link Iterable} that wraps an {@link IndexedIterator} for use in a for-each statement.
+     * <p>
+     * The {@link Iterable} can be iterated only once, because the iterator is consumed.
+     * </p>
      *
      * @param <T> the element type
      * @param iterator the iterator (must not be {@literal null})

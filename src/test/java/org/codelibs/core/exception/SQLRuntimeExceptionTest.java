@@ -16,8 +16,9 @@
 package org.codelibs.core.exception;
 
 import static org.hamcrest.CoreMatchers.is;
-import static org.junit.Assert.assertThat;
+import static org.hamcrest.MatcherAssert.assertThat;
 
+import java.io.IOException;
 import java.sql.SQLException;
 import java.util.Locale;
 
@@ -47,7 +48,6 @@ public class SQLRuntimeExceptionTest {
     @Test
     public void testErrorMessage_ja() throws Exception {
         // ## Arrange ##
-        Locale.setDefault(Locale.JAPANESE);
         final SQLException sqlException = new SQLException("some reason", "fooState", 7650);
         final SQLException sqlException2 = new SQLException("hoge reason", "barState", 7660);
         final SQLException sqlException3 = new SQLException("fuga reason", "bazState", 7670);
@@ -60,7 +60,6 @@ public class SQLRuntimeExceptionTest {
         final String message = sqlRuntimeException.getMessage();
 
         // ## Assert ##
-        System.out.println(message);
         assertContains(message, "ErrorCode=7650");
         assertContains(message, "SQLState=fooState");
         assertContains(message, "some reason");
@@ -78,7 +77,7 @@ public class SQLRuntimeExceptionTest {
     @Test
     public void testErrorMessage_en() throws Exception {
         // ## Arrange ##
-        Locale.setDefault(Locale.ENGLISH);
+        LocaleUtil.setDefault(() -> Locale.ENGLISH);
         final SQLException sqlException = new SQLException("manyReason", "barState", 1234);
 
         final SQLRuntimeException sqlRuntimeException = new SQLRuntimeException(sqlException);
@@ -87,10 +86,70 @@ public class SQLRuntimeExceptionTest {
         final String message = sqlRuntimeException.getMessage();
 
         // ## Assert ##
-        System.out.println(message);
         assertContains(message, "ErrorCode=1234");
         assertContains(message, "SQLState=barState");
         assertContains(message, "manyReason");
+    }
+
+    /**
+     * @throws Exception
+     */
+    @Test
+    public void testNextException() throws Exception {
+        final SQLException sqlException = new SQLException("a", "s1", 1);
+        sqlException.setNextException(new SQLException("b", "s2", 2));
+
+        assertThat(new SQLRuntimeException(sqlException).getMessage(), is("[ECL0072]SQLException(SQL=[], "
+                + "Message=[a : [SQLException(Message=[b], ErrorCode=2, SQLState=s2) occurred]], ErrorCode=1, SQLState=s1) occurred"));
+    }
+
+    /**
+     * @throws Exception
+     */
+    @Test
+    public void testCauseChain() throws Exception {
+        final SQLException sqlException = new SQLException("a", "s1", 1, new IOException("b", new IOException("c")));
+
+        assertThat(new SQLRuntimeException(sqlException).getMessage(),
+                is("[ECL0072]SQLException(SQL=[], Message=[a : [b], [c]], ErrorCode=1, SQLState=s1) occurred"));
+    }
+
+    /**
+     * @throws Exception
+     */
+    @Test
+    public void testSql() throws Exception {
+        final ClSQLException sqlException = new ClSQLException("ECL0001", new Object[] { "x" }, "s1", 1, "select 1");
+
+        assertThat(new SQLRuntimeException(sqlException).getMessage(),
+                is("[ECL0072]SQLException(SQL=[select 1], Message=[[ECL0001]x not found], ErrorCode=1, SQLState=s1) occurred"));
+    }
+
+    /**
+     * @throws Exception
+     */
+    @Test(timeout = 10000)
+    public void testCyclicCauseChain() throws Exception {
+        final SQLException p = new SQLException("p", "s1", 1);
+        final SQLException q = new SQLException("q", "s2", 2);
+        p.initCause(q);
+        q.initCause(p);
+
+        assertContains(new SQLRuntimeException(p).getMessage(), "Message=[p : [q]]");
+    }
+
+    /**
+     * @throws Exception
+     */
+    @Test(timeout = 10000)
+    public void testCyclicNextExceptionChain() throws Exception {
+        final SQLException p = new SQLException("p", "s1", 1);
+        final SQLException q = new SQLException("q", "s2", 2);
+        p.setNextException(q);
+        q.setNextException(p);
+
+        assertContains(new SQLRuntimeException(p).getMessage(),
+                "Message=[p : [SQLException(Message=[q], ErrorCode=2, SQLState=s2) occurred]]");
     }
 
     private void assertContains(final String s, final String contained) {

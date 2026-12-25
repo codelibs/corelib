@@ -15,11 +15,7 @@
  */
 package org.codelibs.core.net;
 
-import java.net.InetAddress;
-import java.net.UnknownHostException;
-import java.security.SecureRandom;
-
-import org.codelibs.core.lang.StringUtil;
+import java.util.UUID;
 
 /**
  * Utility for creating UUIDs.
@@ -34,31 +30,15 @@ public abstract class UuidUtil {
     protected UuidUtil() {
     }
 
-    private static final byte[] DEFAULT_ADDRESS = new byte[] { (byte) 127, (byte) 0, (byte) 0, (byte) 1 };
-
-    private static final SecureRandom RANDOM = new SecureRandom();
-
-    private static final String BASE = StringUtil.toHex(getAddress()) + StringUtil.toHex(System.identityHashCode(RANDOM));
-
     /**
      * Creates a UUID.
      *
-     * @return the UUID string
+     * @return a random UUID as 32 lowercase hexadecimal characters without hyphens
+     * @deprecated Use {@link UUID#randomUUID()}. {@code UUID.randomUUID().toString().replace("-", "")} gives the
+     *             same format.
      */
+    @Deprecated(since = "0.8.0", forRemoval = false)
     public static String create() {
-        final StringBuilder buf = new StringBuilder(BASE.length() * 2);
-        buf.append(BASE);
-        final int lowTime = (int) (System.currentTimeMillis() >> 32);
-        StringUtil.appendHex(buf, lowTime);
-        StringUtil.appendHex(buf, RANDOM.nextInt());
-        return buf.toString();
-    }
-
-    private static byte[] getAddress() {
-        try {
-            return InetAddress.getLocalHost().getAddress();
-        } catch (final UnknownHostException ignore) {
-            return DEFAULT_ADDRESS;
-        }
+        return UUID.randomUUID().toString().replace("-", "");
     }
 }

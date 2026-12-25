@@ -20,7 +20,7 @@ import java.sql.SQLException;
 import org.codelibs.core.message.MessageFormatter;
 
 /**
- * {@link SQLException} for S2Util.
+ * {@link SQLException} with a message code and the SQL.
  *
  * @author higa
  */
@@ -36,6 +36,7 @@ public class ClSQLException extends SQLException {
     /**
      * The arguments for the message.
      */
+    @SuppressWarnings("serial") // serializable as long as the arguments are
     private final Object[] args;
 
     /**
@@ -52,7 +53,7 @@ public class ClSQLException extends SQLException {
      *            Array of arguments
      */
     public ClSQLException(final String messageCode, final Object[] args) {
-        this(messageCode, args, null, 0, null, null);
+        this(messageCode, args, null, 0, (String) null);
     }
 
     /**
@@ -80,7 +81,7 @@ public class ClSQLException extends SQLException {
      *            SQL state
      */
     public ClSQLException(final String messageCode, final Object[] args, final String sqlState) {
-        this(messageCode, args, sqlState, 0, null, null);
+        this(messageCode, args, sqlState, 0, (String) null);
     }
 
     /**
@@ -112,7 +113,7 @@ public class ClSQLException extends SQLException {
      *            Vendor code
      */
     public ClSQLException(final String messageCode, final Object[] args, final String sqlState, final int vendorCode) {
-        this(messageCode, args, sqlState, vendorCode, null, null);
+        this(messageCode, args, sqlState, vendorCode, (String) null);
     }
 
     /**
@@ -149,7 +150,11 @@ public class ClSQLException extends SQLException {
      *            SQL string
      */
     public ClSQLException(final String messageCode, final Object[] args, final String sqlState, final int vendorCode, final String sql) {
-        this(messageCode, args, sqlState, vendorCode, null, sql);
+        // No cause is passed to the superclass, not even null, so that initCause() can still set it.
+        super(MessageFormatter.getMessage(messageCode, args), sqlState, vendorCode);
+        this.messageCode = messageCode;
+        this.args = args;
+        this.sql = sql;
     }
 
     /**

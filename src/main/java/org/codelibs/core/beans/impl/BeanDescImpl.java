@@ -16,9 +16,6 @@
 package org.codelibs.core.beans.impl;
 
 import static java.util.Collections.unmodifiableCollection;
-import static org.codelibs.core.collection.CollectionsUtil.newArrayList;
-import static org.codelibs.core.collection.CollectionsUtil.newHashMap;
-import static org.codelibs.core.collection.CollectionsUtil.newHashSet;
 import static org.codelibs.core.lang.GenericsUtil.getActualClass;
 import static org.codelibs.core.lang.GenericsUtil.getGenericParameters;
 import static org.codelibs.core.lang.GenericsUtil.getTypeVariableMap;
@@ -29,10 +26,15 @@ import static org.codelibs.core.misc.AssertionUtil.assertArgumentNotNull;
 import java.lang.reflect.Constructor;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
+import java.lang.reflect.Modifier;
 import java.lang.reflect.RecordComponent;
 import java.lang.reflect.Type;
 import java.lang.reflect.TypeVariable;
+import java.math.BigDecimal;
+import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -43,6 +45,7 @@ import org.codelibs.core.beans.FieldDesc;
 import org.codelibs.core.beans.MethodDesc;
 import org.codelibs.core.beans.ParameterizedClassDesc;
 import org.codelibs.core.beans.PropertyDesc;
+import org.codelibs.core.beans.factory.ParameterizedClassDescFactory;
 import org.codelibs.core.collection.ArrayMap;
 import org.codelibs.core.collection.CaseInsensitiveMap;
 import org.codelibs.core.convert.ByteConversionUtil;
@@ -86,13 +89,13 @@ public class BeanDescImpl implements BeanDesc {
     protected final ArrayMap<String, FieldDesc> fieldDescCache = new ArrayMap<>();
 
     /** Array of {@link ConstructorDesc} */
-    protected final List<ConstructorDesc> constructorDescs = newArrayList();
+    protected final List<ConstructorDesc> constructorDescs = new ArrayList<>();
 
     /** Map from method name to array of {@link MethodDesc} */
-    protected final Map<String, MethodDesc[]> methodDescsCache = newHashMap();
+    protected final Map<String, MethodDesc[]> methodDescsCache = new HashMap<>();
 
     /** Set of invalid property names */
-    protected final Set<String> invalidPropertyNames = newHashSet();
+    protected final Set<String> invalidPropertyNames = new HashSet<>();
 
     /**
      * Creates a {@link BeanDescImpl}.
@@ -100,6 +103,7 @@ public class BeanDescImpl implements BeanDesc {
      * @param beanClass
      *            the class of the bean. Must not be {@literal null}
      */
+    @SuppressWarnings("this-escape")
     public BeanDescImpl(final Class<?> beanClass) {
         assertArgumentNotNull("beanClass", beanClass);
 
@@ -223,6 +227,8 @@ public class BeanDescImpl implements BeanDesc {
 
     @Override
     public ConstructorDesc getConstructorDesc(final int index) {
+        assertArgumentArrayIndex("index", index, getConstructorDescSize());
+
         return constructorDescs.get(index);
     }
 
@@ -322,6 +328,11 @@ public class BeanDescImpl implements BeanDesc {
      */
     protected ConstructorDesc findSuitableConstructorDesc(final Object... args) {
         for (final ConstructorDesc constructorDesc : constructorDescs) {
+            if (isExactMatch(constructorDesc.getParameterTypes(), args)) {
+                return constructorDesc;
+            }
+        }
+        for (final ConstructorDesc constructorDesc : constructorDescs) {
             if (isSuitable(constructorDesc.getParameterTypes(), args, false)) {
                 return constructorDesc;
             }
@@ -358,6 +369,11 @@ public class BeanDescImpl implements BeanDesc {
      * @return a {@link MethodDesc} that matches the arguments, or {@literal null} if none exists
      */
     protected MethodDesc findSuitableMethod(final MethodDesc[] methodDescs, final Object[] args) {
+        for (final MethodDesc methodDesc : methodDescs) {
+            if (isExactMatch(methodDesc.getParameterTypes(), args)) {
+                return methodDesc;
+            }
+        }
         for (final MethodDesc methodDesc : methodDescs) {
             if (isSuitable(methodDesc.getParameterTypes(), args, false)) {
                 return methodDesc;
@@ -413,6 +429,9 @@ public class BeanDescImpl implements BeanDesc {
         final Object[] work = adjustNumber ? args.clone() : args;
         for (int i = 0; i < work.length; ++i) {
             if (work[i] == null) {
+                if (paramTypes[i].isPrimitive()) {
+                    return false;
+                }
                 continue;
             }
             if (ClassUtil.isAssignableFrom(paramTypes[i], work[i].getClass())) {
@@ -436,6 +455,25 @@ public class BeanDescImpl implements BeanDesc {
     }
 
     /**
+     * Returns whether every parameter type is the class of its argument, or the primitive type of that class.
+     */
+    private static boolean isExactMatch(final Class<?>[] paramTypes, final Object[] args) {
+        if (args == null) {
+            return paramTypes.length == 0;
+        }
+        if (paramTypes.length != args.length) {
+            return false;
+        }
+        for (int i = 0; i < args.length; ++i) {
+            if (args[i] == null
+                    || paramTypes[i] != args[i].getClass() && paramTypes[i] != ClassUtil.getPrimitiveClassIfWrapper(args[i].getClass())) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /**
      * If the argument type at the specified position is a number, converts the argument to match the type.
      *
      * @param paramTypes
@@ -447,6 +485,9 @@ public class BeanDescImpl implements BeanDesc {
      * @return {@literal true} if the argument was converted to match the type
      */
     protected static boolean adjustNumber(final Class<?>[] paramTypes, final Object[] args, final int index) {
+        if (args[index] instanceof final Number number && !isInRange(paramTypes[index], number)) {
+            return false;
+        }
         if (paramTypes[index].isPrimitive()) {
             if (paramTypes[index] == byte.class) {
                 args[index] = ByteConversionUtil.toByte(args[index]);
@@ -492,42 +533,147 @@ public class BeanDescImpl implements BeanDesc {
     }
 
     /**
+     * Returns whether the value of the number fits into the type. Types other than the integral types accept any value.
+     */
+    private static boolean isInRange(final Class<?> type, final Number value) {
+        final Class<?> wrapper = ClassUtil.getWrapperClassIfPrimitive(type);
+        final long min;
+        final long max;
+        if (wrapper == Byte.class) {
+            min = Byte.MIN_VALUE;
+            max = Byte.MAX_VALUE;
+        } else if (wrapper == Short.class) {
+            min = Short.MIN_VALUE;
+            max = Short.MAX_VALUE;
+        } else if (wrapper == Integer.class) {
+            min = Integer.MIN_VALUE;
+            max = Integer.MAX_VALUE;
+        } else if (wrapper == Long.class) {
+            min = Long.MIN_VALUE;
+            max = Long.MAX_VALUE;
+        } else {
+            return true;
+        }
+        final BigDecimal decimal;
+        try {
+            decimal = new BigDecimal(value.toString());
+        } catch (final NumberFormatException e) {
+            return false; // NaN or infinity
+        }
+        return decimal.compareTo(BigDecimal.valueOf(min)) >= 0 && decimal.compareTo(BigDecimal.valueOf(max)) <= 0;
+    }
+
+    /**
      * Prepares {@link PropertyDesc}.
+     * <p>
+     * Static methods are not accessors. A property is not registered if a setter takes another type than its getter
+     * returns, or, without a getter, if its setters take different types. Registering it would make copies call getters
+     * and setters that they could not use as a pair.
+     * </p>
      */
     protected void setupPropertyDescs() {
         if (beanClass.isRecord()) {
             setupRecordPropertyDescs();
         }
+        // The accessors are grouped by property so that the setter can be chosen after all getters are known.
+        final CaseInsensitiveMap<Accessors> accessorsMap = new CaseInsensitiveMap<>();
         for (final Method m : beanClass.getMethods()) {
-            if (m.isBridge() || m.isSynthetic()) {
+            if (m.isBridge() || m.isSynthetic() || Modifier.isStatic(m.getModifiers())) {
                 continue;
             }
             final String methodName = m.getName();
+            final String propertyName;
+            final boolean setter;
             if (methodName.startsWith("get")) {
-                if (m.getParameterTypes().length != 0 || methodName.equals("getClass") || m.getReturnType() == void.class) {
+                if (methodName.length() == 3 || m.getParameterTypes().length != 0 || methodName.equals("getClass")
+                        || m.getReturnType() == void.class) {
                     continue;
                 }
-                final String propertyName = StringUtil.decapitalize(methodName.substring(3));
-                setupReadMethod(m, propertyName);
+                propertyName = StringUtil.decapitalize(methodName.substring(3));
+                setter = false;
             } else if (methodName.startsWith("is")) {
-                if (m.getParameterTypes().length != 0
+                if (methodName.length() == 2 || m.getParameterTypes().length != 0
                         || !m.getReturnType().equals(Boolean.TYPE) && !m.getReturnType().equals(Boolean.class)) {
                     continue;
                 }
-                final String propertyName = StringUtil.decapitalize(methodName.substring(2));
-                setupReadMethod(m, propertyName);
+                propertyName = StringUtil.decapitalize(methodName.substring(2));
+                setter = false;
             } else if (methodName.startsWith("set")) {
-                if (m.getParameterTypes().length != 1 || methodName.equals("setClass") || m.getReturnType() != void.class) {
+                if (methodName.length() == 3 || m.getParameterTypes().length != 1 || methodName.equals("setClass")
+                        || m.getReturnType() != void.class) {
                     continue;
                 }
-                final String propertyName = StringUtil.decapitalize(methodName.substring(3));
-                setupWriteMethod(m, propertyName);
+                propertyName = StringUtil.decapitalize(methodName.substring(3));
+                setter = true;
+            } else {
+                continue;
+            }
+            Accessors accessors = accessorsMap.get(propertyName);
+            if (accessors == null) {
+                accessors = new Accessors(propertyName, new ArrayList<>(), new ArrayList<>());
+                accessorsMap.put(propertyName, accessors);
+            }
+            (setter ? accessors.setters() : accessors.getters()).add(m);
+        }
+        for (int i = 0; i < accessorsMap.size(); ++i) {
+            final Accessors accessors = accessorsMap.getAt(i);
+            for (final Method getter : accessors.getters()) {
+                setupReadMethod(getter, accessors.propertyName());
+            }
+            final Method setter = selectWriteMethod(accessors.propertyName(), accessors.setters());
+            if (setter != null) {
+                setupWriteMethod(setter, accessors.propertyName());
             }
         }
         for (final String name : invalidPropertyNames) {
             propertyDescCache.remove(name);
         }
         invalidPropertyNames.clear();
+    }
+
+    /**
+     * Returns the setter to use for the property, or {@literal null} if none of the setters fits.
+     */
+    private Method selectWriteMethod(final String propertyName, final List<Method> setters) {
+        if (setters.isEmpty()) {
+            return null;
+        }
+        final PropertyDesc propertyDesc = propertyDescCache.get(propertyName);
+        if (propertyDesc == null) {
+            final boolean singleType = setters.stream().map(this::getWriteType).distinct().count() == 1;
+            return singleType ? setters.get(setters.size() - 1) : null;
+        }
+        final Class<?> propertyType = propertyDesc.getPropertyType();
+        final boolean sameType = setters.stream()
+                .allMatch(m -> m.getParameterTypes()[0] == propertyType || getWriteType(m) == propertyType
+                        || hasSameErasure(propertyDesc, m));
+        if (!sameType) {
+            invalidPropertyNames.add(propertyName);
+            return null;
+        }
+        return setters.stream().filter(m -> m.getParameterTypes()[0] == propertyType).findFirst().orElse(setters.get(setters.size() - 1));
+    }
+
+    /**
+     * Returns whether the erased types of the getter of the property and of the setter are the same.
+     */
+    private static boolean hasSameErasure(final PropertyDesc propertyDesc, final Method writeMethod) {
+        return propertyDesc.hasReadMethod() && propertyDesc.getReadMethod().getReturnType() == writeMethod.getParameterTypes()[0];
+    }
+
+    /**
+     * Returns the type of the setter's parameter, with type variables replaced by the type arguments of the bean class.
+     */
+    private Class<?> getWriteType(final Method writeMethod) {
+        return resolveClass(writeMethod.getGenericParameterTypes()[0], writeMethod.getParameterTypes()[0]);
+    }
+
+    /**
+     * Returns the class that the generic type stands for in the bean class, or the erased type if there is none.
+     */
+    private Class<?> resolveClass(final Type genericType, final Class<?> erasedType) {
+        final Class<?> actualClass = getActualClass(genericType, typeVariables);
+        return actualClass != null && erasedType.isAssignableFrom(actualClass) ? actualClass : erasedType;
     }
 
     /**
@@ -556,7 +702,7 @@ public class BeanDescImpl implements BeanDesc {
      *            the property name
      */
     protected void setupReadMethod(final Method readMethod, final String propertyName) {
-        final Class<?> propertyType = readMethod.getReturnType();
+        final Class<?> propertyType = resolveClass(readMethod.getGenericReturnType(), readMethod.getReturnType());
         PropertyDescImpl propDesc = (PropertyDescImpl) propertyDescCache.get(propertyName);
         if (propDesc == null) {
             propDesc = new PropertyDescImpl(propertyName, propertyType, readMethod, null, null, this);
@@ -577,12 +723,13 @@ public class BeanDescImpl implements BeanDesc {
      *            the property name
      */
     protected void setupWriteMethod(final Method writeMethod, final String propertyName) {
-        final Class<?> propertyType = writeMethod.getParameterTypes()[0];
+        final Class<?> propertyType = getWriteType(writeMethod);
         PropertyDescImpl propDesc = (PropertyDescImpl) propertyDescCache.get(propertyName);
         if (propDesc == null) {
             propDesc = new PropertyDescImpl(propertyName, propertyType, null, writeMethod, null, this);
             addPropertyDesc(propDesc);
-        } else if (propDesc.getPropertyType() != propertyType) {
+        } else if (propDesc.getPropertyType() != propertyType && propDesc.getPropertyType() != writeMethod.getParameterTypes()[0]
+                && !hasSameErasure(propDesc, writeMethod)) {
             invalidPropertyNames.add(propertyName);
         } else {
             propDesc.setWriteMethod(writeMethod);
@@ -621,7 +768,7 @@ public class BeanDescImpl implements BeanDesc {
             final String methodName = method.getName();
             List<MethodDesc> list = methodDescListMap.get(methodName);
             if (list == null) {
-                list = newArrayList();
+                list = new ArrayList<>();
                 methodDescListMap.put(methodName, list);
             }
             list.add(new MethodDescImpl(this, method));
@@ -698,14 +845,16 @@ public class BeanDescImpl implements BeanDesc {
                 continue;
             }
             if (FieldUtil.isPublicField(field)) {
-                final PropertyDescImpl pd = new PropertyDescImpl(field.getName(), field.getType(), null, null, field, this);
+                final Class<?> propertyType = resolveClass(field.getGenericType(), field.getType());
+                final PropertyDescImpl pd = new PropertyDescImpl(field.getName(), propertyType, null, null, field, this);
                 propertyDescCache.put(fname, pd);
             }
         }
     }
 
     private void setFieldAccessible(Field field) {
-        if (isExceptPrivateAccessible(field)) {
+        // Lasta Di does not need private access to the classes of the JDK
+        if (isJdkClass(field.getDeclaringClass())) {
             return;
         }
         try {
@@ -715,11 +864,12 @@ public class BeanDescImpl implements BeanDesc {
         }
     }
 
-    private boolean isExceptPrivateAccessible(Field field) {
-        // to avoid warning of JDK-internal access at Java11
-        // Lasta Di does not need private access to the classes
-        final String fqcn = field.getDeclaringClass().getName();
-        return fqcn.startsWith("java.") || fqcn.startsWith("jdk.") || fqcn.startsWith("com.sun.") || fqcn.startsWith("sun.");
+    /**
+     * Returns whether the class belongs to a module of the JDK, whose members cannot be made accessible.
+     */
+    static boolean isJdkClass(final Class<?> clazz) {
+        final Module module = clazz.getModule();
+        return module.isNamed() && (module.getName().startsWith("java.") || module.getName().startsWith("jdk."));
     }
 
     /**
@@ -730,7 +880,9 @@ public class BeanDescImpl implements BeanDesc {
      * @param map
      *            a {@link Map} with type variables as keys and type arguments as values for the parameterized type
      * @return a {@link ParameterizedClassDesc} representing the type
+     * @deprecated use the {@code createParameterizedClassDesc} methods of {@link ParameterizedClassDescFactory}
      */
+    @Deprecated(since = "0.8.0", forRemoval = false)
     protected static ParameterizedClassDesc createParameterizedClassDesc(final Type type, final Map<TypeVariable<?>, Type> map) {
         final Class<?> rowClass = getActualClass(type, map);
         if (rowClass == null) {
@@ -747,6 +899,10 @@ public class BeanDescImpl implements BeanDesc {
         }
         desc.setArguments(parameterDescs);
         return desc;
+    }
+
+    /** The getters and setters found for one property */
+    private record Accessors(String propertyName, List<Method> getters, List<Method> setters) {
     }
 
 }

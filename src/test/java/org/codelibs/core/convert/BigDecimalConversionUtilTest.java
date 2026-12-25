@@ -17,6 +17,9 @@ package org.codelibs.core.convert;
 
 import java.math.BigDecimal;
 import java.math.BigInteger;
+import java.util.Locale;
+
+import org.codelibs.core.misc.LocaleUtil;
 
 import junit.framework.TestCase;
 
@@ -86,5 +89,42 @@ public class BigDecimalConversionUtilTest extends TestCase {
     public void testToString() throws Exception {
         final BigDecimal d = new BigDecimal(new BigInteger("125"), -1);
         assertEquals("1250", BigDecimalConversionUtil.toString(d));
+    }
+
+    public void testToBigDecimalWithGroupingSeparator() throws Exception {
+        assertEquals(new BigDecimal("1000.5"), BigDecimalConversionUtil.toBigDecimal("1,000.5"));
+    }
+
+    public void testToBigDecimalForBoolean() throws Exception {
+        assertEquals(BigDecimal.ONE, BigDecimalConversionUtil.toBigDecimal(Boolean.TRUE));
+        assertEquals(BigDecimal.ZERO, BigDecimalConversionUtil.toBigDecimal(Boolean.FALSE));
+    }
+
+    public void testToBigDecimalKeepsValueAndScale() throws Exception {
+        for (final String str : new String[] { "1.25E7", "1.23E-7", "0E+3", "-1.5E3", "100.00" }) {
+            final BigDecimal expected = new BigDecimal(new BigDecimal(str).toPlainString());
+            assertEquals(str, expected, BigDecimalConversionUtil.toBigDecimal(str));
+        }
+    }
+
+    public void testToBigDecimalWithLargeExponent() throws Exception {
+        final long start = System.nanoTime();
+        final BigDecimal dec = BigDecimalConversionUtil.toBigDecimal("1E1000000");
+        // took 20 seconds when the number was written out and parsed again
+        assertTrue(System.nanoTime() - start < 10_000_000_000L);
+        assertEquals(0, dec.scale());
+    }
+
+    /**
+     * With a locale whose grouping separator is '.', the plain form is still read as it is written.
+     */
+    public void testToBigDecimalWithGermanLocale() {
+        LocaleUtil.setDefault(() -> Locale.GERMANY);
+        try {
+            assertEquals(new BigDecimal("1.5"), BigDecimalConversionUtil.toBigDecimal("1.5"));
+            assertEquals(new BigDecimal("1000.5"), BigDecimalConversionUtil.toBigDecimal("1.000,5"));
+        } finally {
+            LocaleUtil.setDefault(null);
+        }
     }
 }

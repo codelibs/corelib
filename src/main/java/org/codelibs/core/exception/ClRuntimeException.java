@@ -35,6 +35,7 @@ public class ClRuntimeException extends RuntimeException {
     /**
      * The arguments for the message.
      */
+    @SuppressWarnings("serial") // serializable as long as the arguments are
     private final Object[] args;
 
     /**
@@ -53,7 +54,7 @@ public class ClRuntimeException extends RuntimeException {
      * @param messageCode message code
      */
     public ClRuntimeException(final String messageCode) {
-        this(messageCode, new Object[0], null);
+        this(messageCode, new Object[0]);
     }
 
     /**
@@ -63,7 +64,11 @@ public class ClRuntimeException extends RuntimeException {
      * @param args arguments for messages
      */
     public ClRuntimeException(final String messageCode, final Object[] args) {
-        this(messageCode, args, null);
+        // No cause is passed to the superclass, not even null, so that initCause() can still set it.
+        this.messageCode = messageCode;
+        this.args = args;
+        simpleMessage = MessageFormatter.getSimpleMessage(messageCode, args);
+        message = "[" + messageCode + "]" + simpleMessage;
     }
 
     /**

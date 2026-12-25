@@ -15,8 +15,13 @@
  */
 package org.codelibs.core.exception;
 
+import static org.hamcrest.CoreMatchers.containsString;
 import static org.hamcrest.CoreMatchers.is;
-import static org.junit.Assert.assertThat;
+import static org.hamcrest.CoreMatchers.sameInstance;
+import static org.hamcrest.MatcherAssert.assertThat;
+
+import java.io.IOException;
+import java.util.Date;
 
 import org.junit.Test;
 
@@ -31,10 +36,61 @@ public class ConverterRuntimeExceptionTest {
     @Test
     public void test() throws Exception {
         final ConverterRuntimeException e = new ConverterRuntimeException("hoge", "xxx", new RuntimeException("cause"));
-        System.out.println(e.getMessage());
+        assertThat(e.getMessage(),
+                is("[ECL0097]Value(xxx) of property(hoge) can not be converted. because java.lang.RuntimeException: cause."));
         assertThat(e.getPropertyName(), is("hoge"));
         assertThat(e.getValue(), is((Object) "xxx"));
         assertThat(e.getCause().getMessage(), is("cause"));
+    }
+
+    /**
+     * @throws Exception
+     */
+    @Test
+    public void testNumberIsNotRounded() throws Exception {
+        final ConverterRuntimeException e = new ConverterRuntimeException("p", 0.0001, new RuntimeException("cause"));
+        assertThat(e.getMessage(),
+                is("[ECL0097]Value(1.0E-4) of property(p) can not be converted. because java.lang.RuntimeException: cause."));
+        assertThat(e.getValue(), is((Object) 0.0001));
+    }
+
+    /**
+     * @throws Exception
+     */
+    @Test
+    public void testNumberIsNotGrouped() throws Exception {
+        final ConverterRuntimeException e = new ConverterRuntimeException("p", 1234567L, new RuntimeException("cause"));
+        assertThat(e.getMessage(),
+                is("[ECL0097]Value(1234567) of property(p) can not be converted. because java.lang.RuntimeException: cause."));
+    }
+
+    /**
+     * @throws Exception
+     */
+    @Test
+    public void testDateKeepsSeconds() throws Exception {
+        final Date value = new Date(1234L);
+        final ConverterRuntimeException e = new ConverterRuntimeException("p", value, new RuntimeException("cause"));
+        assertThat(e.getMessage(), containsString("Value(" + value + ")"));
+    }
+
+    /**
+     * @throws Exception
+     */
+    @Test
+    public void testValueWhoseToStringThrows() throws Exception {
+        final Object value = new Object() {
+            @Override
+            public String toString() {
+                throw new IllegalStateException("broken toString");
+            }
+        };
+        final IOException cause = new IOException("real");
+
+        final ConverterRuntimeException e = new ConverterRuntimeException("p", value, cause);
+
+        assertThat(e.getCause(), is(sameInstance((Throwable) cause)));
+        assertThat(e.getMessage(), containsString(value.getClass().getName()));
     }
 
 }

@@ -16,35 +16,21 @@
 package org.codelibs.core.collection;
 
 import static org.hamcrest.CoreMatchers.is;
-import static org.hamcrest.CoreMatchers.notNullValue;
-import static org.junit.Assert.assertThat;
+import static org.hamcrest.MatcherAssert.assertThat;
+import static org.junit.Assert.assertThrows;
+
+import java.util.Enumeration;
+import java.util.NoSuchElementException;
 
 import org.codelibs.core.exception.ClUnsupportedOperationException;
-import org.junit.Rule;
 import org.junit.Test;
-import org.junit.rules.ExpectedException;
 
 /**
  * @author wyukawa
  *
  */
+@SuppressWarnings("deprecation")
 public class EmptyIteratorTest {
-
-    /**
-     * @see org.junit.rules.ExpectedException
-     */
-    @Rule
-    public ExpectedException exception = ExpectedException.none();
-
-    /**
-     * Test method for
-     * {@link org.codelibs.core.collection.EmptyIterator#EmptyIterator()}.
-     */
-    @Test
-    public void testEmptyIterator() {
-        final EmptyIterator<String> emptyIterator = new EmptyIterator<String>();
-        assertThat(emptyIterator, is(notNullValue()));
-    }
 
     /**
      * Test method for {@link org.codelibs.core.collection.EmptyIterator#remove()}
@@ -52,10 +38,9 @@ public class EmptyIteratorTest {
      */
     @Test
     public void testRemove() {
-        exception.expect(ClUnsupportedOperationException.class);
-        exception.expectMessage(is("remove"));
         final EmptyIterator<String> emptyIterator = new EmptyIterator<String>();
-        emptyIterator.remove();
+        final ClUnsupportedOperationException e = assertThrows(ClUnsupportedOperationException.class, () -> emptyIterator.remove());
+        assertThat(e.getMessage(), is("remove"));
     }
 
     /**
@@ -73,10 +58,18 @@ public class EmptyIteratorTest {
      */
     @Test
     public void testNext() {
-        exception.expect(ClUnsupportedOperationException.class);
-        exception.expectMessage(is("next"));
         final EmptyIterator<String> emptyIterator = new EmptyIterator<String>();
-        emptyIterator.next();
+        assertThrows(NoSuchElementException.class, () -> emptyIterator.next());
+    }
+
+    /**
+     * Test method for {@link org.codelibs.core.collection.EmptyEnumeration#nextElement()}.
+     */
+    @Test
+    public void testEmptyEnumeration() {
+        final Enumeration<String> enumeration = new EmptyEnumeration<String>();
+        assertThat(enumeration.hasMoreElements(), is(false));
+        assertThrows(NoSuchElementException.class, () -> enumeration.nextElement());
     }
 
 }

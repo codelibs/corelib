@@ -34,7 +34,12 @@ public abstract class SystemUtil {
 
     /**
      * <code>file.encoding</code> system property. Example: UTF-8
+     *
+     * @deprecated Since JDK 18 (JEP 400) this property is UTF-8 unless it is set on the command line, so it does not
+     *             tell the encoding of the platform. Use {@link java.nio.charset.Charset#defaultCharset()} for the
+     *             default charset, or {@code System.getProperty("native.encoding")} for the platform encoding.
      */
+    @Deprecated(since = "0.8.0", forRemoval = false)
     public static final String FILE_ENCODING = System.getProperty("file.encoding");
 
     /**
@@ -106,7 +111,9 @@ public abstract class SystemUtil {
      * @return the environment variable value, or the default value if not found
      */
     public static String getEnv(String key, String defaultValue) {
-        return System.getenv().getOrDefault(key, defaultValue);
+        // System.getenv(String) ignores the case of the name on Windows; the map returned by System.getenv() does not.
+        final String value = System.getenv(key);
+        return value != null ? value : defaultValue;
     }
 
     /**

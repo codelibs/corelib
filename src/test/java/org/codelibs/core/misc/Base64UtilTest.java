@@ -15,6 +15,8 @@
  */
 package org.codelibs.core.misc;
 
+import static org.junit.Assert.assertThrows;
+
 import junit.framework.TestCase;
 
 /**
@@ -34,7 +36,6 @@ public class Base64UtilTest extends TestCase {
      */
     public void testEncode() throws Exception {
         assertEquals("1", ENCODED_DATA, Base64Util.encode(BINARY_DATA));
-        System.out.println(Base64Util.encode(new byte[] { 'a', 'b', 'c' }));
     }
 
     /**
@@ -160,16 +161,26 @@ public class Base64UtilTest extends TestCase {
         final byte[] data1 = "abc".getBytes();
         assertEquals("YWJj", Base64Util.encode(data1));
 
-        // Test case 2: Single padding
+        // Test case 2: Double padding
         final byte[] data2 = "abcd".getBytes();
         assertEquals("YWJjZA==", Base64Util.encode(data2));
 
-        // Test case 3: Double padding
+        // Test case 3: Single padding
         final byte[] data3 = "abcde".getBytes();
         assertEquals("YWJjZGU=", Base64Util.encode(data3));
 
         // Test case 4: No padding
         final byte[] data4 = "abcdef".getBytes();
         assertEquals("YWJjZGVm", Base64Util.encode(data4));
+    }
+
+    /**
+     * Invalid input, including line breaks, is rejected.
+     *
+     * @throws Exception
+     */
+    public void testDecode_Invalid() throws Exception {
+        assertThrows(IllegalArgumentException.class, () -> Base64Util.decode("****"));
+        assertThrows(IllegalArgumentException.class, () -> Base64Util.decode("YWJj\n"));
     }
 }

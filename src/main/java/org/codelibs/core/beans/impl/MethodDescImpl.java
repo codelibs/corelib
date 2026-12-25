@@ -19,6 +19,7 @@ import static org.codelibs.core.misc.AssertionUtil.assertArgumentArrayIndex;
 import static org.codelibs.core.misc.AssertionUtil.assertArgumentNotNull;
 
 import java.lang.reflect.Method;
+import java.lang.reflect.Modifier;
 import java.util.Collection;
 import java.util.Map;
 
@@ -71,6 +72,12 @@ public class MethodDescImpl implements MethodDesc {
 
         this.beanDesc = beanDesc;
         this.method = method;
+        // a public method of a class that is not public cannot be called by reflection without this
+        final Class<?> declaringClass = method.getDeclaringClass();
+        if (Modifier.isPublic(method.getModifiers()) && !Modifier.isPublic(declaringClass.getModifiers())
+                && !BeanDescImpl.isJdkClass(declaringClass)) {
+            method.trySetAccessible();
+        }
         methodName = method.getName();
         parameterTypes = method.getParameterTypes();
         returnType = method.getReturnType();
@@ -156,11 +163,7 @@ public class MethodDescImpl implements MethodDesc {
         if (!Collection.class.isAssignableFrom(parameterTypes[index]) || !isParameterized(index)) {
             return null;
         }
-        final ParameterizedClassDesc pcd = parameterizedClassDescs[index].getArguments()[0];
-        if (pcd == null) {
-            return null;
-        }
-        return pcd.getRawClass();
+        return ParameterizedClassDescImpl.getTypeArgumentClass(parameterizedClassDescs[index], Collection.class, 0);
     }
 
     @Override
@@ -170,11 +173,7 @@ public class MethodDescImpl implements MethodDesc {
         if (!Map.class.isAssignableFrom(parameterTypes[index]) || !isParameterized(index)) {
             return null;
         }
-        final ParameterizedClassDesc pcd = parameterizedClassDescs[index].getArguments()[0];
-        if (pcd == null) {
-            return null;
-        }
-        return pcd.getRawClass();
+        return ParameterizedClassDescImpl.getTypeArgumentClass(parameterizedClassDescs[index], Map.class, 0);
     }
 
     @Override
@@ -184,11 +183,7 @@ public class MethodDescImpl implements MethodDesc {
         if (!Map.class.isAssignableFrom(parameterTypes[index]) || !isParameterized(index)) {
             return null;
         }
-        final ParameterizedClassDesc pcd = parameterizedClassDescs[index].getArguments()[1];
-        if (pcd == null) {
-            return null;
-        }
-        return pcd.getRawClass();
+        return ParameterizedClassDescImpl.getTypeArgumentClass(parameterizedClassDescs[index], Map.class, 1);
     }
 
     @Override
@@ -196,11 +191,7 @@ public class MethodDescImpl implements MethodDesc {
         if (!Collection.class.isAssignableFrom(returnType) || !isParameterized()) {
             return null;
         }
-        final ParameterizedClassDesc pcd = parameterizedClassDesc.getArguments()[0];
-        if (pcd == null) {
-            return null;
-        }
-        return pcd.getRawClass();
+        return ParameterizedClassDescImpl.getTypeArgumentClass(parameterizedClassDesc, Collection.class, 0);
     }
 
     @Override
@@ -208,11 +199,7 @@ public class MethodDescImpl implements MethodDesc {
         if (!Map.class.isAssignableFrom(returnType) || !isParameterized()) {
             return null;
         }
-        final ParameterizedClassDesc pcd = parameterizedClassDesc.getArguments()[0];
-        if (pcd == null) {
-            return null;
-        }
-        return pcd.getRawClass();
+        return ParameterizedClassDescImpl.getTypeArgumentClass(parameterizedClassDesc, Map.class, 0);
     }
 
     @Override
@@ -220,11 +207,7 @@ public class MethodDescImpl implements MethodDesc {
         if (!Map.class.isAssignableFrom(returnType) || !isParameterized()) {
             return null;
         }
-        final ParameterizedClassDesc pcd = parameterizedClassDesc.getArguments()[1];
-        if (pcd == null) {
-            return null;
-        }
-        return pcd.getRawClass();
+        return ParameterizedClassDescImpl.getTypeArgumentClass(parameterizedClassDesc, Map.class, 1);
     }
 
     @Override

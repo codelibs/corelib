@@ -16,8 +16,10 @@
 package org.codelibs.core.misc;
 
 import static org.hamcrest.CoreMatchers.is;
-import static org.junit.Assert.assertThat;
+import static org.hamcrest.MatcherAssert.assertThat;
+import static org.junit.Assert.assertThrows;
 
+import org.codelibs.core.exception.NullArgumentException;
 import org.junit.Before;
 import org.junit.Test;
 
@@ -92,6 +94,64 @@ public class DisposableUtilTest {
         DisposableUtil.dispose();
         assertThat(count, is(2));
         assertThat(names, is("ab"));
+        assertThat(DisposableUtil.disposables.size(), is(0));
+    }
+
+    /**
+     * @throws Exception
+     */
+    @Test
+    public void testRemove() throws Exception {
+        final Disposable a = new TestDisposable("a");
+        DisposableUtil.add(a);
+        DisposableUtil.add(new TestDisposable("b"));
+        DisposableUtil.remove(a);
+        assertThat(DisposableUtil.disposables.size(), is(1));
+        DisposableUtil.dispose();
+        assertThat(names, is("b"));
+    }
+
+    /**
+     * @throws Exception
+     */
+    @Test
+    public void testNullArgument() throws Exception {
+        assertThrows(NullArgumentException.class, () -> DisposableUtil.add(null));
+        assertThrows(NullArgumentException.class, () -> DisposableUtil.addFirst(null));
+        assertThrows(NullArgumentException.class, () -> DisposableUtil.remove(null));
+        // the size is not checked: building the messages of the exceptions registers a resource
+        assertThat(DisposableUtil.disposables.contains(null), is(false));
+    }
+
+    /**
+     * Other threads can register and unregister resources while a resource is disposed of.
+     *
+     * @throws Exception
+     */
+    @Test
+    public void testDispose_doesNotBlockOtherThreads() throws Exception {
+        final Disposable other = new TestDisposable("a");
+        final Thread helper = new Thread(() -> {
+            DisposableUtil.remove(other);
+            DisposableUtil.add(new TestDisposable("b"));
+        });
+        final boolean[] blocked = new boolean[1];
+        DisposableUtil.add(other);
+        DisposableUtil.add(() -> {
+            helper.start();
+            try {
+                helper.join(5000L);
+            } catch (final InterruptedException e) {
+                throw new IllegalStateException(e);
+            }
+            blocked[0] = helper.isAlive();
+        });
+
+        DisposableUtil.dispose();
+        helper.join(5000L);
+
+        assertThat(blocked[0], is(false));
+        assertThat(names, is("b"));
         assertThat(DisposableUtil.disposables.size(), is(0));
     }
 

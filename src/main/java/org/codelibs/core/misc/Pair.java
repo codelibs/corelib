@@ -15,6 +15,8 @@
  */
 package org.codelibs.core.misc;
 
+import java.util.Objects;
+
 /**
  * A pair of two values.
  *
@@ -113,11 +115,7 @@ public class Pair<T1, T2> {
 
     @Override
     public int hashCode() {
-        final int prime = 31;
-        int result = 1;
-        result = prime * result + ((first == null) ? 0 : first.hashCode());
-        result = prime * result + ((second == null) ? 0 : second.hashCode());
-        return result;
+        return Objects.hash(first, second);
     }
 
     @Override
@@ -125,29 +123,11 @@ public class Pair<T1, T2> {
         if (this == obj) {
             return true;
         }
-        if (obj == null) {
+        if (obj == null || getClass() != obj.getClass()) {
             return false;
         }
-        if (getClass() != obj.getClass()) {
-            return false;
-        }
-        @SuppressWarnings("unchecked")
-        final Pair<T1, T2> other = (Pair<T1, T2>) obj;
-        if (first == null) {
-            if (other.first != null) {
-                return false;
-            }
-        } else if (!first.equals(other.first)) {
-            return false;
-        }
-        if (second == null) {
-            if (other.second != null) {
-                return false;
-            }
-        } else if (!second.equals(other.second)) {
-            return false;
-        }
-        return true;
+        final Pair<?, ?> other = (Pair<?, ?>) obj;
+        return Objects.equals(first, other.first) && Objects.equals(second, other.second);
     }
 
 }

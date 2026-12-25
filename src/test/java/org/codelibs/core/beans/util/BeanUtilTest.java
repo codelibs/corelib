@@ -15,40 +15,30 @@
  */
 package org.codelibs.core.beans.util;
 
-import static org.codelibs.core.beans.util.CopyOptionsUtil.converter;
-import static org.codelibs.core.beans.util.CopyOptionsUtil.exclude;
-import static org.codelibs.core.beans.util.CopyOptionsUtil.excludeNull;
-import static org.codelibs.core.beans.util.CopyOptionsUtil.excludeWhitespace;
-import static org.codelibs.core.beans.util.CopyOptionsUtil.include;
-import static org.codelibs.core.beans.util.CopyOptionsUtil.prefix;
-import static org.codelibs.core.collection.CollectionsUtil.newHashMap;
 import static org.hamcrest.CoreMatchers.is;
 import static org.hamcrest.CoreMatchers.notNullValue;
 import static org.hamcrest.CoreMatchers.nullValue;
+import static org.hamcrest.MatcherAssert.assertThat;
 import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertThat;
+import static org.junit.Assert.assertThrows;
 
+import java.sql.Time;
+import java.sql.Timestamp;
 import java.util.Date;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.function.Consumer;
 
 import org.codelibs.core.beans.converter.DateConverter;
 import org.codelibs.core.beans.converter.NumberConverter;
+import org.codelibs.core.collection.LruHashMap;
 import org.codelibs.core.exception.NullArgumentException;
-import org.junit.Rule;
 import org.junit.Test;
-import org.junit.rules.ExpectedException;
 
 /**
  * @author higa
  */
 public class BeanUtilTest {
-
-    /**
-     * @see org.junit.rules.ExpectedException
-     */
-    @Rule
-    public ExpectedException exception = ExpectedException.none();
 
     /**
      * @throws Exception
@@ -84,7 +74,7 @@ public class BeanUtilTest {
         dest.setBbb("bbb");
         dest.setDdd("ddd");
 
-        BeanUtil.copyBeanToBean(src, dest, excludeNull());
+        BeanUtil.copyBeanToBean(src, dest, op -> op.excludeNull());
         assertThat(dest.getAaa(), is("111"));
         assertThat(dest.getBbb(), is("bbb"));
         assertThat(dest.getDdd(), is("ddd"));
@@ -99,7 +89,7 @@ public class BeanUtilTest {
         hoge.setA("A");
         hoge.setB(true);
         hoge.setC(3);
-        final Map<String, Object> map = newHashMap();
+        final Map<String, Object> map = new HashMap<>();
         BeanUtil.copyBeanToMap(hoge, map);
         assertThat(map, is(notNullValue()));
         assertThat(map.get("a"), is((Object) "A"));
@@ -112,7 +102,7 @@ public class BeanUtilTest {
      */
     @Test
     public void testCopy_MapToBean() throws Exception {
-        final Map<String, Object> map = newHashMap();
+        final Map<String, Object> map = new HashMap<>();
         map.put("a", "A");
         map.put("b", true);
         map.put("c", 3);
@@ -151,7 +141,7 @@ public class BeanUtilTest {
         src.aaa = "aaa";
         src.bbb = "bbb";
         final MyBean dest = new MyBean();
-        BeanUtil.copyBeanToBean(src, dest, include(BeanNames.aaa()));
+        BeanUtil.copyBeanToBean(src, dest, op -> op.include(BeanNames.aaa()));
         assertThat(dest.aaa, is("aaa"));
         assertThat(dest.bbb, is(nullValue()));
     }
@@ -165,7 +155,7 @@ public class BeanUtilTest {
         src.aaa = "aaa";
         src.bbb = "bbb";
         final MyBean dest = new MyBean();
-        BeanUtil.copyBeanToBean(src, dest, exclude(BeanNames.bbb()));
+        BeanUtil.copyBeanToBean(src, dest, op -> op.exclude(BeanNames.bbb()));
         assertThat(dest.aaa, is("aaa"));
         assertThat(dest.bbb, is(nullValue()));
     }
@@ -196,7 +186,7 @@ public class BeanUtilTest {
         src.ccc = null;
         final DestBean dest = new DestBean();
         dest.ccc = "ccc";
-        BeanUtil.copyBeanToBean(src, dest, excludeNull());
+        BeanUtil.copyBeanToBean(src, dest, op -> op.excludeNull());
         assertThat(dest.ccc, is("ccc"));
     }
 
@@ -221,7 +211,7 @@ public class BeanUtilTest {
         src.ccc = " ";
         final DestBean dest = new DestBean();
         dest.ccc = "ccc";
-        BeanUtil.copyBeanToBean(src, dest, excludeWhitespace());
+        BeanUtil.copyBeanToBean(src, dest, op -> op.excludeWhitespace());
         assertThat(dest.ccc, is("ccc"));
     }
 
@@ -233,7 +223,7 @@ public class BeanUtilTest {
         final SrcBean src = new SrcBean();
         src.search_eee$fff = "hoge";
         final DestBean dest = new DestBean();
-        BeanUtil.copyBeanToBean(src, dest, prefix(BeanNames.search_()));
+        BeanUtil.copyBeanToBean(src, dest, op -> op.prefix(BeanNames.search_()));
         assertThat(dest.eee$fff, is("hoge"));
     }
 
@@ -245,7 +235,7 @@ public class BeanUtilTest {
         final Bean bean = new Bean();
         bean.aaa = "1,000";
         final Bean2 bean2 = new Bean2();
-        BeanUtil.copyBeanToBean(bean, bean2, converter(new NumberConverter("#,##0")));
+        BeanUtil.copyBeanToBean(bean, bean2, op -> op.converter(new NumberConverter("#,##0")));
         assertThat(bean2.aaa, is(Integer.valueOf(1000)));
     }
 
@@ -258,7 +248,7 @@ public class BeanUtilTest {
         src.aaa = "aaa";
         src.bbb = "bbb";
         src.ccc = "ccc";
-        final Map<String, Object> dest = newHashMap();
+        final Map<String, Object> dest = new HashMap<>();
         BeanUtil.copyBeanToMap(src, dest);
         assertThat(dest.get("aaa"), is((Object) "aaa"));
         assertThat(dest.get("bbb"), is(nullValue()));
@@ -275,8 +265,8 @@ public class BeanUtilTest {
         src.aaa = "aaa";
         src.bbb = "bbb";
         src.ccc = "ccc";
-        final Map<String, Object> dest = newHashMap();
-        BeanUtil.copyBeanToMap(src, dest, include(BeanNames.aaa()));
+        final Map<String, Object> dest = new HashMap<>();
+        BeanUtil.copyBeanToMap(src, dest, op -> op.include(BeanNames.aaa()));
         assertThat(dest.get("aaa"), is((Object) "aaa"));
         assertThat(dest.get("ccc"), is(nullValue()));
     }
@@ -290,8 +280,8 @@ public class BeanUtilTest {
         src.aaa = "aaa";
         src.bbb = "bbb";
         src.ccc = "ccc";
-        final Map<String, Object> dest = newHashMap();
-        BeanUtil.copyBeanToMap(src, dest, exclude(BeanNames.ccc()));
+        final Map<String, Object> dest = new HashMap<>();
+        BeanUtil.copyBeanToMap(src, dest, op -> op.exclude(BeanNames.ccc()));
         assertThat(dest.get("aaa"), is((Object) "aaa"));
         assertThat(dest.get("ccc"), is(nullValue()));
     }
@@ -305,7 +295,7 @@ public class BeanUtilTest {
         src.aaa = "aaa";
         src.bbb = "bbb";
         src.ccc = null;
-        final Map<String, Object> dest = newHashMap();
+        final Map<String, Object> dest = new HashMap<>();
         dest.put("ccc", "ccc");
         BeanUtil.copyBeanToMap(src, dest);
         assertThat(dest.get("ccc"), is(nullValue()));
@@ -320,9 +310,9 @@ public class BeanUtilTest {
         src.aaa = "aaa";
         src.bbb = "bbb";
         src.ccc = null;
-        final Map<String, Object> dest = newHashMap();
+        final Map<String, Object> dest = new HashMap<>();
         dest.put("ccc", "ccc");
-        BeanUtil.copyBeanToMap(src, dest, excludeNull());
+        BeanUtil.copyBeanToMap(src, dest, op -> op.excludeNull());
         assertThat(dest.get("ccc"), is((Object) "ccc"));
     }
 
@@ -333,7 +323,7 @@ public class BeanUtilTest {
     public void testCopyBeanToMap_whitespace() throws Exception {
         final SrcBean src = new SrcBean();
         src.ccc = " ";
-        final Map<String, Object> dest = newHashMap();
+        final Map<String, Object> dest = new HashMap<>();
         dest.put("ccc", "ccc");
         BeanUtil.copyBeanToMap(src, dest);
         assertThat(dest.get("ccc"), is((Object) " "));
@@ -346,9 +336,9 @@ public class BeanUtilTest {
     public void testCopyBeanToMap_excludesWhitespace() throws Exception {
         final SrcBean src = new SrcBean();
         src.ccc = " ";
-        final Map<String, Object> dest = newHashMap();
+        final Map<String, Object> dest = new HashMap<>();
         dest.put("ccc", "ccc");
-        BeanUtil.copyBeanToMap(src, dest, excludeWhitespace());
+        BeanUtil.copyBeanToMap(src, dest, op -> op.excludeWhitespace());
         assertThat(dest.get("ccc"), is((Object) "ccc"));
     }
 
@@ -359,8 +349,8 @@ public class BeanUtilTest {
     public void testCopyBeanToMap_prefix() throws Exception {
         final SrcBean src = new SrcBean();
         src.search_eee$fff = "hoge";
-        final Map<String, Object> dest = newHashMap();
-        BeanUtil.copyBeanToMap(src, dest, prefix(BeanNames.search_()));
+        final Map<String, Object> dest = new HashMap<>();
+        BeanUtil.copyBeanToMap(src, dest, op -> op.prefix(BeanNames.search_()));
         assertThat(dest.get("eee.fff"), is((Object) "hoge"));
     }
 
@@ -371,8 +361,8 @@ public class BeanUtilTest {
     public void testCopyBeanToMap_converter() throws Exception {
         final Bean bean = new Bean();
         bean.aaa = "1,000";
-        final Map<String, Object> map = newHashMap();
-        BeanUtil.copyBeanToMap(bean, map, converter(new NumberConverter("#,##0")));
+        final Map<String, Object> map = new HashMap<>();
+        BeanUtil.copyBeanToMap(bean, map, op -> op.converter(new NumberConverter("#,##0")));
         assertEquals("1,000", map.get("aaa"));
     }
 
@@ -383,8 +373,8 @@ public class BeanUtilTest {
     public void testCopyBeanToMap_converter2() throws Exception {
         final Bean bean = new Bean();
         bean.aaa = "1,000";
-        final Map<String, Object> map = newHashMap();
-        BeanUtil.copyBeanToMap(bean, map, converter(new NumberConverter("#,##0"), BeanNames.aaa()));
+        final Map<String, Object> map = new HashMap<>();
+        BeanUtil.copyBeanToMap(bean, map, op -> op.converter(new NumberConverter("#,##0"), BeanNames.aaa()));
         assertThat(map.get("aaa"), is((Object) 1000L));
     }
 
@@ -395,8 +385,8 @@ public class BeanUtilTest {
     public void testCopyBeanToMap_converter3() throws Exception {
         final Bean2 bean2 = new Bean2();
         bean2.aaa = Integer.valueOf(1000);
-        final Map<String, Object> map = newHashMap();
-        BeanUtil.copyBeanToMap(bean2, map, converter(new NumberConverter("#,##0")));
+        final Map<String, Object> map = new HashMap<>();
+        BeanUtil.copyBeanToMap(bean2, map, op -> op.converter(new NumberConverter("#,##0")));
         assertThat(map.get("aaa"), is((Object) "1,000"));
     }
 
@@ -405,10 +395,10 @@ public class BeanUtilTest {
      */
     @Test
     public void testCopyMapToBean_converter() throws Exception {
-        final Map<String, Object> map = newHashMap();
+        final Map<String, Object> map = new HashMap<>();
         map.put("aaa", Integer.valueOf(1000));
         final Bean bean = new Bean();
-        BeanUtil.copyMapToBean(map, bean, converter(new NumberConverter("#,##0")));
+        BeanUtil.copyMapToBean(map, bean, op -> op.converter(new NumberConverter("#,##0")));
         assertThat(bean.aaa, is((Object) "1,000"));
     }
 
@@ -417,10 +407,10 @@ public class BeanUtilTest {
      */
     @Test
     public void testCopyMapToBean_converter2() throws Exception {
-        final Map<String, Object> map = newHashMap();
+        final Map<String, Object> map = new HashMap<>();
         map.put("aaa", "1,000");
         final Bean2 bean2 = new Bean2();
-        BeanUtil.copyMapToBean(map, bean2, converter(new NumberConverter("#,##0")));
+        BeanUtil.copyMapToBean(map, bean2, op -> op.converter(new NumberConverter("#,##0")));
         assertThat(bean2.aaa, is(Integer.valueOf(1000)));
     }
 
@@ -429,7 +419,7 @@ public class BeanUtilTest {
      */
     @Test
     public void testCopyMapToBean() throws Exception {
-        final Map<String, String> src = newHashMap();
+        final Map<String, String> src = new HashMap<>();
         src.put("aaa", "aaa");
         src.put("bbb", "bbb");
         src.put("ccc", "ccc");
@@ -445,12 +435,12 @@ public class BeanUtilTest {
      */
     @Test
     public void testCopyMapToBean_includes() throws Exception {
-        final Map<String, Object> src = newHashMap();
+        final Map<String, Object> src = new HashMap<>();
         src.put("aaa", "aaa");
         src.put("bbb", "bbb");
         src.put("ccc", "ccc");
         final DestBean dest = new DestBean();
-        BeanUtil.copyMapToBean(src, dest, include(BeanNames.bbb()));
+        BeanUtil.copyMapToBean(src, dest, op -> op.include(BeanNames.bbb()));
         assertThat(dest.bbb, is("bbb"));
         assertThat(dest.ccc, is(nullValue()));
     }
@@ -460,12 +450,12 @@ public class BeanUtilTest {
      */
     @Test
     public void testCopyMapToBean_excludes() throws Exception {
-        final Map<String, Object> src = newHashMap();
+        final Map<String, Object> src = new HashMap<>();
         src.put("aaa", "aaa");
         src.put("bbb", "bbb");
         src.put("ccc", "ccc");
         final DestBean dest = new DestBean();
-        BeanUtil.copyMapToBean(src, dest, exclude(BeanNames.ccc()));
+        BeanUtil.copyMapToBean(src, dest, op -> op.exclude(BeanNames.ccc()));
         assertThat(dest.bbb, is("bbb"));
         assertThat(dest.ccc, is(nullValue()));
     }
@@ -475,7 +465,7 @@ public class BeanUtilTest {
      */
     @Test
     public void testCopyMapToBean_null() throws Exception {
-        final Map<String, Object> src = newHashMap();
+        final Map<String, Object> src = new HashMap<>();
         src.put("aaa", "aaa");
         src.put("bbb", "bbb");
         src.put("ccc", null);
@@ -490,13 +480,13 @@ public class BeanUtilTest {
      */
     @Test
     public void testCopyMapToBean_excludesNull() throws Exception {
-        final Map<String, Object> src = newHashMap();
+        final Map<String, Object> src = new HashMap<>();
         src.put("aaa", "aaa");
         src.put("bbb", "bbb");
         src.put("ccc", null);
         final DestBean dest = new DestBean();
         dest.ccc = "ccc";
-        BeanUtil.copyMapToBean(src, dest, excludeNull());
+        BeanUtil.copyMapToBean(src, dest, op -> op.excludeNull());
         assertThat(dest.ccc, is("ccc"));
     }
 
@@ -505,7 +495,7 @@ public class BeanUtilTest {
      */
     @Test
     public void testCopyMapToBean_whitespace() throws Exception {
-        final Map<String, Object> src = newHashMap();
+        final Map<String, Object> src = new HashMap<>();
         src.put("ccc", " ");
         final DestBean dest = new DestBean();
         dest.ccc = "ccc";
@@ -518,11 +508,11 @@ public class BeanUtilTest {
      */
     @Test
     public void testCopyMapToBean_excludesWhitespace() throws Exception {
-        final Map<String, Object> src = newHashMap();
+        final Map<String, Object> src = new HashMap<>();
         src.put("ccc", " ");
         final DestBean dest = new DestBean();
         dest.ccc = "ccc";
-        BeanUtil.copyMapToBean(src, dest, excludeWhitespace());
+        BeanUtil.copyMapToBean(src, dest, op -> op.excludeWhitespace());
         assertThat(dest.ccc, is("ccc"));
     }
 
@@ -531,10 +521,10 @@ public class BeanUtilTest {
      */
     @Test
     public void testCopyMapToBean_prefix() throws Exception {
-        final Map<String, Object> src = newHashMap();
+        final Map<String, Object> src = new HashMap<>();
         src.put("search_eee.fff", "hoge");
         final DestBean dest = new DestBean();
-        BeanUtil.copyMapToBean(src, dest, prefix(BeanNames.search_()));
+        BeanUtil.copyMapToBean(src, dest, op -> op.prefix(BeanNames.search_()));
         assertThat(dest.eee$fff, is("hoge"));
     }
 
@@ -543,10 +533,10 @@ public class BeanUtilTest {
      */
     @Test
     public void testCopyMapToMap() throws Exception {
-        final Map<String, Object> src = newHashMap();
+        final Map<String, Object> src = new HashMap<>();
         src.put("aaa", "aaa");
         src.put("bbb", new Date(0));
-        final Map<String, Object> dest = newHashMap();
+        final Map<String, Object> dest = new HashMap<>();
         BeanUtil.copyMapToMap(src, dest);
         assertThat(dest.get("aaa"), is((Object) "aaa"));
         assertThat(dest.get("bbb"), is((Object) new Date(0)));
@@ -557,11 +547,11 @@ public class BeanUtilTest {
      */
     @Test
     public void testCopyMapToMap_includes() throws Exception {
-        final Map<String, Object> src = newHashMap();
+        final Map<String, Object> src = new HashMap<>();
         src.put("aaa", "aaa");
         src.put("bbb", "bbb");
-        final Map<String, Object> dest = newHashMap();
-        BeanUtil.copyMapToMap(src, dest, include(BeanNames.aaa()));
+        final Map<String, Object> dest = new HashMap<>();
+        BeanUtil.copyMapToMap(src, dest, op -> op.include(BeanNames.aaa()));
         assertThat(dest.get("aaa"), is((Object) "aaa"));
         assertThat(dest.get("bbb"), is(nullValue()));
     }
@@ -571,11 +561,11 @@ public class BeanUtilTest {
      */
     @Test
     public void testCopyMapToMap_excludes() throws Exception {
-        final Map<String, Object> src = newHashMap();
+        final Map<String, Object> src = new HashMap<>();
         src.put("aaa", "aaa");
         src.put("bbb", "bbb");
-        final Map<String, Object> dest = newHashMap();
-        BeanUtil.copyMapToMap(src, dest, exclude(BeanNames.bbb()));
+        final Map<String, Object> dest = new HashMap<>();
+        BeanUtil.copyMapToMap(src, dest, op -> op.exclude(BeanNames.bbb()));
         assertThat(dest.get("aaa"), is((Object) "aaa"));
         assertThat(dest.get("bbb"), is(nullValue()));
     }
@@ -585,10 +575,10 @@ public class BeanUtilTest {
      */
     @Test
     public void testCopyMapToMap_null() throws Exception {
-        final Map<String, Object> src = newHashMap();
+        final Map<String, Object> src = new HashMap<>();
         src.put("aaa", "aaa");
         src.put("bbb", null);
-        final Map<String, Object> dest = newHashMap();
+        final Map<String, Object> dest = new HashMap<>();
         dest.put("bbb", "bbb");
         BeanUtil.copyMapToMap(src, dest);
         assertThat(dest.get("bbb"), is(nullValue()));
@@ -599,12 +589,12 @@ public class BeanUtilTest {
      */
     @Test
     public void testCopyMapToMap_excludesNull() throws Exception {
-        final Map<String, Object> src = newHashMap();
+        final Map<String, Object> src = new HashMap<>();
         src.put("aaa", "aaa");
         src.put("bbb", null);
-        final Map<String, Object> dest = newHashMap();
+        final Map<String, Object> dest = new HashMap<>();
         dest.put("bbb", "bbb");
-        BeanUtil.copyMapToMap(src, dest, excludeNull());
+        BeanUtil.copyMapToMap(src, dest, op -> op.excludeNull());
         assertThat(dest.get("bbb"), is((Object) "bbb"));
     }
 
@@ -613,9 +603,9 @@ public class BeanUtilTest {
      */
     @Test
     public void testCopyMapToMap_whitespace() throws Exception {
-        final Map<String, Object> src = newHashMap();
+        final Map<String, Object> src = new HashMap<>();
         src.put("bbb", " ");
-        final Map<String, Object> dest = newHashMap();
+        final Map<String, Object> dest = new HashMap<>();
         dest.put("bbb", "bbb");
         BeanUtil.copyMapToMap(src, dest);
         assertThat(dest.get("bbb"), is((Object) " "));
@@ -626,11 +616,11 @@ public class BeanUtilTest {
      */
     @Test
     public void testCopyMapToMap_excludesWhitespace() throws Exception {
-        final Map<String, Object> src = newHashMap();
+        final Map<String, Object> src = new HashMap<>();
         src.put("bbb", " ");
-        final Map<String, Object> dest = newHashMap();
+        final Map<String, Object> dest = new HashMap<>();
         dest.put("bbb", "bbb");
-        BeanUtil.copyMapToMap(src, dest, excludeWhitespace());
+        BeanUtil.copyMapToMap(src, dest, op -> op.excludeWhitespace());
         assertThat(dest.get("bbb"), is((Object) "bbb"));
     }
 
@@ -639,10 +629,10 @@ public class BeanUtilTest {
      */
     @Test
     public void testCopyMapToMap_prefix() throws Exception {
-        final Map<String, Object> src = newHashMap();
+        final Map<String, Object> src = new HashMap<>();
         src.put("search_eee.fff", "hoge");
-        final Map<String, Object> dest = newHashMap();
-        BeanUtil.copyMapToMap(src, dest, prefix(BeanNames.search_()));
+        final Map<String, Object> dest = new HashMap<>();
+        BeanUtil.copyMapToMap(src, dest, op -> op.prefix(BeanNames.search_()));
         assertThat(dest.get("eee.fff"), is((Object) "hoge"));
     }
 
@@ -651,10 +641,10 @@ public class BeanUtilTest {
      */
     @Test
     public void testCopyMapToMap_converter() throws Exception {
-        final Map<String, Object> map = newHashMap();
+        final Map<String, Object> map = new HashMap<>();
         map.put("aaa", Integer.valueOf(1000));
-        final Map<String, Object> map2 = newHashMap();
-        BeanUtil.copyMapToMap(map, map2, converter(new NumberConverter("#,##0")));
+        final Map<String, Object> map2 = new HashMap<>();
+        BeanUtil.copyMapToMap(map, map2, op -> op.converter(new NumberConverter("#,##0")));
         assertEquals("1,000", map2.get("aaa"));
     }
 
@@ -663,10 +653,10 @@ public class BeanUtilTest {
      */
     @Test
     public void testCopyMapToMap_converter2() throws Exception {
-        final Map<String, Object> map = newHashMap();
+        final Map<String, Object> map = new HashMap<>();
         map.put("aaa", "1,000");
-        final Map<String, Object> map2 = newHashMap();
-        BeanUtil.copyMapToMap(map, map2, converter(new NumberConverter("#,##0")));
+        final Map<String, Object> map2 = new HashMap<>();
+        BeanUtil.copyMapToMap(map, map2, op -> op.converter(new NumberConverter("#,##0")));
         assertEquals("1,000", map2.get("aaa"));
     }
 
@@ -675,10 +665,10 @@ public class BeanUtilTest {
      */
     @Test
     public void testCopyMapToMap_converter3() throws Exception {
-        final Map<String, Object> map = newHashMap();
+        final Map<String, Object> map = new HashMap<>();
         map.put("aaa", "1,000");
-        final Map<String, Object> map2 = newHashMap();
-        BeanUtil.copyMapToMap(map, map2, converter(new NumberConverter("#,##0"), "aaa"));
+        final Map<String, Object> map2 = new HashMap<>();
+        BeanUtil.copyMapToMap(map, map2, op -> op.converter(new NumberConverter("#,##0"), "aaa"));
         assertThat(map2.get("aaa"), is((Object) 1000L));
     }
 
@@ -709,7 +699,7 @@ public class BeanUtilTest {
         hoge.search_bbb = "2";
         hoge.search_ccc$ddd = "3";
         hoge.search_employee$name = "4";
-        final Map<String, Object> map = BeanUtil.copyBeanToNewMap(hoge, new CopyOptions().prefix("search_"));
+        final Map<String, Object> map = BeanUtil.copyBeanToNewMap(hoge, op -> op.prefix("search_"));
         assertThat(map.size(), is(3));
         assertThat(map.get("bbb"), is((Object) "2"));
         assertThat(map.get("ccc.ddd"), is((Object) "3"));
@@ -736,9 +726,8 @@ public class BeanUtilTest {
         final MyBean src = new MyBean();
         src.aaa = "2008/01/17";
         final MyBean2 dest = new MyBean2();
-        BeanUtil.copyBeanToBean(src, dest, converter(new DateConverter("yyyy/MM/dd")));
-        System.out.println(dest.aaa);
-        assertThat(dest.aaa, is(notNullValue()));
+        BeanUtil.copyBeanToBean(src, dest, op -> op.converter(new DateConverter("yyyy/MM/dd")));
+        assertThat(dest.aaa.getTime(), is(java.sql.Date.valueOf("2008-01-17").getTime()));
     }
 
     /**
@@ -854,9 +843,8 @@ public class BeanUtilTest {
      */
     @Test
     public void testCopyMapToBean_SrcNull() {
-        exception.expect(NullArgumentException.class);
-        exception.expectMessage(is("[ECL0008]argument[src] is null."));
-        BeanUtil.copyMapToBean(null, new Object());
+        final NullArgumentException e = assertThrows(NullArgumentException.class, () -> BeanUtil.copyMapToBean(null, new Object()));
+        assertThat(e.getMessage(), is("[ECL0008]argument[src] is null."));
     }
 
     /**
@@ -864,9 +852,8 @@ public class BeanUtilTest {
      */
     @Test
     public void testCopyBeanToMap_DestNull() {
-        exception.expect(NullArgumentException.class);
-        exception.expectMessage(is("[ECL0008]argument[dest] is null."));
-        BeanUtil.copyBeanToMap(new Object(), null);
+        final NullArgumentException e = assertThrows(NullArgumentException.class, () -> BeanUtil.copyBeanToMap(new Object(), null));
+        assertThat(e.getMessage(), is("[ECL0008]argument[dest] is null."));
     }
 
     /**
@@ -874,9 +861,9 @@ public class BeanUtilTest {
      */
     @Test
     public void testCopyBeanToNewBean_DestClassNull() {
-        exception.expect(NullArgumentException.class);
-        exception.expectMessage(is("[ECL0008]argument[destClass] is null."));
-        BeanUtil.copyBeanToNewBean(new Object(), (Class<?>) null);
+        final NullArgumentException e =
+                assertThrows(NullArgumentException.class, () -> BeanUtil.copyBeanToNewBean(new Object(), (Class<?>) null));
+        assertThat(e.getMessage(), is("[ECL0008]argument[destClass] is null."));
     }
 
     /**
@@ -884,9 +871,141 @@ public class BeanUtilTest {
      */
     @Test
     public void testCopyMapToNewBean_SrcNull() {
-        exception.expect(NullArgumentException.class);
-        exception.expectMessage(is("[ECL0008]argument[src] is null."));
-        BeanUtil.copyMapToNewBean(null, Bean.class);
+        final NullArgumentException e = assertThrows(NullArgumentException.class, () -> BeanUtil.copyMapToNewBean(null, Bean.class));
+        assertThat(e.getMessage(), is("[ECL0008]argument[src] is null."));
+    }
+
+    /**
+     * The default converters accept the formats that the property types accept.
+     */
+    @Test
+    public void testCopyMapToBean_defaultDateTimeFormats() {
+        final DateBean bean = new DateBean();
+        BeanUtil.copyMapToBean(Map.of("date", "2020-01-02 03:04:05", "timestamp", "2020-01-02 03:04:05.123", "time", "13:34:56"), bean);
+        assertThat(bean.date, is(new Date(Timestamp.valueOf("2020-01-02 03:04:05").getTime())));
+        assertThat(bean.timestamp, is(Timestamp.valueOf("2020-01-02 03:04:05.123")));
+        assertThat(bean.time, is(Time.valueOf("13:34:56")));
+    }
+
+    /**
+     *
+     */
+    @Test
+    public void testCopyMapToBean_defaultDateOnlyFormat() {
+        final DateBean bean = new DateBean();
+        BeanUtil.copyMapToBean(Map.of("date", "2020-01-02", "timestamp", "2020-01-02"), bean);
+        final long midnight = java.sql.Date.valueOf("2020-01-02").getTime();
+        assertThat(bean.date.getTime(), is(midnight));
+        assertThat(bean.timestamp.getTime(), is(midnight));
+    }
+
+    /**
+     * A name that is empty, or becomes empty without the prefix, is skipped.
+     */
+    @Test
+    public void testCopyMapToBean_emptyName() {
+        final Map<String, Object> src = new HashMap<>();
+        src.put("", "v");
+        src.put(null, "v");
+        src.put("aaa", "1");
+        final Bean dest = new Bean();
+        BeanUtil.copyMapToBean(src, dest);
+        assertThat(dest.aaa, is("1"));
+    }
+
+    /**
+     *
+     */
+    @Test
+    public void testCopyMapToBean_nameEqualToPrefix() {
+        final Bean dest = new Bean();
+        BeanUtil.copyMapToBean(Map.of("a", "1"), dest, op -> op.prefix("a"));
+        assertThat(dest.aaa, is(nullValue()));
+    }
+
+    /**
+     *
+     */
+    @Test
+    public void testCopyBeanToBean_nameEqualToPrefix() {
+        final Bean src = new Bean();
+        src.aaa = "1";
+        final Bean dest = new Bean();
+        BeanUtil.copyBeanToBean(src, dest, op -> op.prefix("aaa"));
+        assertThat(dest.aaa, is(nullValue()));
+    }
+
+    /**
+     * Copying must not reorder an access-ordered map while it is iterated.
+     */
+    @Test
+    public void testCopyMapToMap_accessOrderedMap() {
+        final LruHashMap<String, Object> src = new LruHashMap<>(3);
+        src.put("a", 1);
+        src.put("b", 2);
+        src.put("c", 3);
+        assertThat(BeanUtil.copyMapToNewMap(src), is((Object) Map.of("a", 1, "b", 2, "c", 3)));
+    }
+
+    /**
+     * A converter must not turn a String into the toString() of a date or number when the destination is a String.
+     */
+    @Test
+    public void testCopyBeanToBean_converterForStringToString() {
+        final Bean src = new Bean();
+        final Bean dest = new Bean();
+        src.aaa = "2020/01/02";
+        BeanUtil.copyBeanToBean(src, dest, op -> op.dateConverter("yyyy/MM/dd", "aaa"));
+        assertThat(dest.aaa, is("2020/01/02"));
+        src.aaa = "1,000";
+        BeanUtil.copyBeanToBean(src, dest, op -> op.numberConverter("#,##0", "aaa"));
+        assertThat(dest.aaa, is("1,000"));
+    }
+
+    /**
+     * A converter registered without property names also applies to a primitive destination.
+     */
+    @Test
+    public void testCopyMapToBean_converterForPrimitive() {
+        final HogeDto dest = new HogeDto();
+        BeanUtil.copyMapToBean(Map.of("c", "12%"), dest, op -> op.numberConverter("0'%'"));
+        assertThat(dest.getC(), is(12));
+    }
+
+    /**
+     * A String can be copied to a property whose type is an interface.
+     */
+    @Test
+    public void testCopyMapToBean_interfaceProperty() {
+        final CharSequenceBean dest = new CharSequenceBean();
+        BeanUtil.copyMapToBean(Map.of("aaa", "n"), dest);
+        assertThat(dest.aaa, is((Object) "n"));
+    }
+
+    /**
+     *
+     */
+    @Test
+    public void testCopyBeanToBean_nullOption() {
+        final NullArgumentException e = assertThrows(NullArgumentException.class,
+                () -> BeanUtil.copyBeanToBean(new Bean(), new Bean(), (Consumer<CopyOptions>) null));
+        assertThat(e.getMessage(), is("[ECL0008]argument[option] is null."));
+    }
+
+    /** */
+    public static class DateBean {
+        /** */
+        public Date date;
+        /** */
+        public Timestamp timestamp;
+        /** */
+        public Time time;
+    }
+
+    /** */
+    public static class CharSequenceBean {
+        /** */
+        public CharSequence aaa;
     }
 
     /**
@@ -1210,18 +1329,6 @@ public class BeanUtilTest {
          *
          */
         public Integer aaa;
-
-    }
-
-    /**
-     *
-     */
-    public static class Bean3 {
-
-        /**
-         *
-         */
-        public Date aaa;
 
     }
 

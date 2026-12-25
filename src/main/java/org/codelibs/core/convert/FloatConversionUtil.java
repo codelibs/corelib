@@ -18,6 +18,7 @@ package org.codelibs.core.convert;
 import java.text.SimpleDateFormat;
 
 import org.codelibs.core.lang.StringUtil;
+import org.codelibs.core.misc.LocaleUtil;
 import org.codelibs.core.text.DecimalFormatUtil;
 
 /**
@@ -54,22 +55,16 @@ public abstract class FloatConversionUtil {
      * @return The converted {@link Float}
      */
     public static Float toFloat(final Object o, final String pattern) {
-        if (o == null) {
-            return null;
-        } else if (o instanceof Float) {
-            return (Float) o;
-        } else if (o instanceof Number) {
-            return Float.valueOf(((Number) o).floatValue());
-        } else if (o instanceof String) {
-            return toFloat((String) o);
-        } else if (o instanceof java.util.Date) {
-            if (pattern != null) {
-                return Float.valueOf(new SimpleDateFormat(pattern).format(o));
-            }
-            return Float.valueOf(((java.util.Date) o).getTime());
-        } else {
-            return toFloat(o.toString());
-        }
+        return switch (o) {
+        case null -> null;
+        case Float v -> v;
+        case Number n -> Float.valueOf(n.floatValue());
+        case String s -> toFloat(s);
+        case java.util.Date d -> pattern != null ? Float.valueOf(new SimpleDateFormat(pattern, LocaleUtil.getDefault()).format(d))
+                : Float.valueOf(d.getTime());
+        case Boolean b -> b ? 1f : 0f;
+        default -> toFloat(o.toString());
+        };
     }
 
     private static Float toFloat(final String s) {
@@ -100,27 +95,8 @@ public abstract class FloatConversionUtil {
      * @return The converted {@literal float}
      */
     public static float toPrimitiveFloat(final Object o, final String pattern) {
-        if (o == null) {
-            return 0;
-        } else if (o instanceof Number) {
-            return ((Number) o).floatValue();
-        } else if (o instanceof String) {
-            return toPrimitiveFloat((String) o);
-        } else if (o instanceof java.util.Date) {
-            if (pattern != null) {
-                return Float.parseFloat(new SimpleDateFormat(pattern).format(o));
-            }
-            return ((java.util.Date) o).getTime();
-        } else {
-            return toPrimitiveFloat(o.toString());
-        }
-    }
-
-    private static float toPrimitiveFloat(final String s) {
-        if (StringUtil.isEmpty(s)) {
-            return 0;
-        }
-        return Float.parseFloat(DecimalFormatUtil.normalize(s));
+        final Float v = toFloat(o, pattern);
+        return v != null ? v : 0;
     }
 
 }

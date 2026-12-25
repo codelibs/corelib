@@ -15,8 +15,8 @@
  */
 package org.codelibs.core.text;
 
+import static org.hamcrest.MatcherAssert.assertThat;
 import static org.hamcrest.core.Is.is;
-import static org.junit.Assert.assertThat;
 
 import org.junit.Test;
 
@@ -29,5 +29,6 @@ public class JsonUtilTest {
     public void escape() {
         assertThat(JsonUtil.escape("abc123あア亜"), is("abc123あア亜"));
         assertThat(JsonUtil.escape("\\\"/\b\t\n\f\r\0"), is("\\\\\\\"\\/\\b\\t\\n\\f\\r\\u0000"));
+        assertThat(JsonUtil.escape("\1\13\37 \u007f"), is("\\u0001\\u000b\\u001f \u007f"));
     }
 }

@@ -27,22 +27,20 @@ import org.codelibs.core.beans.converter.TimestampConverter;
 /**
  * A utility for {@literal static import} to facilitate the instantiation of {@link CopyOptions}.
  *
- * <pre>
- * import static org.codelibs.core.beans.util.CopyOptionsUtil.*;
- *
- * copyBeanToBean(srcBean, destBean, excludeNull());
- * </pre>
  * <p>
- * The return value of {@literal CopyOptionsUtil} is {@link CopyOptions},
- * so you can specify multiple options using method chaining.
+ * No public method of {@link BeanUtil} takes a {@link CopyOptions}. Pass a lambda to {@link BeanUtil} instead, chaining the
+ * options that you need:
  * </p>
  *
  * <pre>
- * copyBeanToBean(srcBean, destBean, excludeNull().dateConverter("date", "MM/dd"));
+ * copyBeanToBean(srcBean, destBean, op -&gt; op.excludeNull());
+ * copyBeanToBean(srcBean, destBean, op -&gt; op.excludeNull().dateConverter("MM/dd", "date"));
  * </pre>
  *
  * @author koichik
+ * @deprecated Pass a lambda to {@link BeanUtil}, e.g. {@code op -> op.excludeNull()}.
  */
+@Deprecated(since = "0.8.0", forRemoval = false)
 public abstract class CopyOptionsUtil {
 
     /**

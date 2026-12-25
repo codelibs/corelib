@@ -149,6 +149,8 @@ public abstract class ModifierUtil {
      * @return true if final, false otherwise
      */
     public static boolean isFinal(final Method method) {
+        assertArgumentNotNull("method", method);
+
         return isFinal(method.getModifiers());
     }
 
@@ -161,6 +163,8 @@ public abstract class ModifierUtil {
      * @see #isTransient(int)
      */
     public static boolean isTransient(final Field field) {
+        assertArgumentNotNull("field", field);
+
         return isTransient(field.getModifiers());
     }
 
@@ -176,12 +180,18 @@ public abstract class ModifierUtil {
     }
 
     /**
-     * Checks if the specified field is an instance field.
+     * Checks if the specified field is neither static nor final.
+     * <p>
+     * A final instance field is excluded, so the result differs from {@link FieldUtil#isInstanceField(Field)}.
+     * </p>
      *
      * @param field
      *            the field to check. Must not be null.
-     * @return true if instance field, false otherwise
+     * @return true if the field is neither static nor final, false otherwise
+     * @deprecated Use {@link FieldUtil#isInstanceField(Field)}, which also returns {@literal true} for a final
+     *             instance field.
      */
+    @Deprecated(since = "0.8.0", forRemoval = false)
     public static boolean isInstanceField(final Field field) {
         assertArgumentNotNull("field", field);
 

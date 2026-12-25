@@ -46,7 +46,10 @@ public abstract class ConstructorUtil {
      * @param args the array of objects to be passed as arguments to the constructor invocation
      * @return a new object created by invoking the constructor
      * @throws InstantiationRuntimeException if the class declaring the constructor is abstract
-     * @throws IllegalAccessRuntimeException if the number of actual and formal parameters differ, if primitive arguments cannot be converted, or if the class is related to enums
+     * @throws IllegalAccessRuntimeException if the constructor is not accessible
+     * @throws IllegalArgumentException if the arguments do not match the parameters of the constructor, or if the
+     *             constructor belongs to an enum type
+     * @throws InvocationTargetRuntimeException if the constructor throws an exception
      * @see Constructor#newInstance(Object[])
      */
     public static <T> T newInstance(final Constructor<T> constructor, final Object... args)
@@ -67,7 +70,7 @@ public abstract class ConstructorUtil {
     /**
      * Returns whether the constructor is <code>public</code>.
      *
-     * @param constructor the constructor (must not be {@literal null} or empty string)
+     * @param constructor the constructor (must not be {@literal null})
      * @return whether the constructor is <code>public</code>
      */
     public static boolean isPublic(final Constructor<?> constructor) {

@@ -15,6 +15,12 @@
  */
 package org.codelibs.core.convert;
 
+import static org.junit.Assert.assertThrows;
+
+import java.math.BigDecimal;
+import java.math.BigInteger;
+import java.util.Date;
+
 import junit.framework.TestCase;
 
 /**
@@ -49,5 +55,26 @@ public class LongConversionUtilTest extends TestCase {
      */
     public void testToLongForEmptyString() throws Exception {
         assertNull(LongConversionUtil.toLong(""));
+    }
+
+    public void testToLongOutOfRange() throws Exception {
+        for (final Object o : new Object[] { 1e30, -1e30, 9.223372036854775807E18, Double.NaN, BigInteger.ONE.shiftLeft(63),
+                new BigDecimal("9223372036854775808"), new BigDecimal("1E1000000000") }) {
+            assertThrows(String.valueOf(o), NumberFormatException.class, () -> LongConversionUtil.toLong(o));
+            assertThrows(String.valueOf(o), NumberFormatException.class, () -> LongConversionUtil.toPrimitiveLong(o));
+        }
+    }
+
+    public void testToLongAtTheLimits() throws Exception {
+        assertEquals(Long.valueOf(Long.MIN_VALUE), LongConversionUtil.toLong(-9.223372036854775808E18));
+        assertEquals(Long.valueOf(Long.MAX_VALUE), LongConversionUtil.toLong(new BigDecimal("9223372036854775807.9")));
+        assertEquals(1L, LongConversionUtil.toPrimitiveLong(1.9d));
+    }
+
+    public void testToLongFromOtherTypes() throws Exception {
+        assertNull(LongConversionUtil.toLong(null));
+        assertEquals(Long.valueOf(1), LongConversionUtil.toLong(Boolean.TRUE));
+        assertEquals(Long.valueOf(100), LongConversionUtil.toLong(new Date(100L)));
+        assertEquals(10L, LongConversionUtil.toPrimitiveLong(Integer.valueOf(10)));
     }
 }

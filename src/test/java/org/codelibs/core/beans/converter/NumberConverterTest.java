@@ -17,10 +17,13 @@ package org.codelibs.core.beans.converter;
 
 import static org.hamcrest.CoreMatchers.is;
 import static org.hamcrest.CoreMatchers.not;
-import static org.junit.Assert.assertThat;
+import static org.hamcrest.MatcherAssert.assertThat;
+import static org.junit.Assert.assertThrows;
 
 import java.sql.Timestamp;
+import java.util.Locale;
 
+import org.codelibs.core.exception.ParseRuntimeException;
 import org.junit.Test;
 
 /**
@@ -54,6 +57,34 @@ public class NumberConverterTest {
         final NumberConverter converter = new NumberConverter("##0");
         assertThat(converter.isTarget(Integer.class), is(true));
         assertThat(converter.isTarget(Timestamp.class), is(not(true)));
+    }
+
+    /**
+     * A value must not be truncated at the first character that the pattern does not allow.
+     */
+    @Test
+    public void testGetAsObjectRejectsPartialInput() {
+        final NumberConverter converter = new NumberConverter("0");
+        assertThrows(ParseRuntimeException.class, () -> converter.getAsObject("12abc"));
+        assertThrows(ParseRuntimeException.class, () -> converter.getAsObject("1,234"));
+        assertThrows(ParseRuntimeException.class, () -> converter.getAsObject("   "));
+        assertThat(converter.getAsObject(" 12 "), is((Object) 12L));
+    }
+
+    /**
+     * The separators are those of LocaleUtil, not those of the JVM locale.
+     */
+    @Test
+    public void testSeparatorsIgnoreJvmLocale() {
+        final Locale jvmLocale = Locale.getDefault();
+        try {
+            Locale.setDefault(Locale.GERMANY);
+            final NumberConverter converter = new NumberConverter("#,##0.#");
+            assertThat(converter.getAsObject("1,000"), is((Object) 1000L));
+            assertThat(converter.getAsString(1000.5), is("1,000.5"));
+        } finally {
+            Locale.setDefault(jvmLocale);
+        }
     }
 
 }

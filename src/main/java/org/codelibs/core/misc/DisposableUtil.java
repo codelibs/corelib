@@ -15,11 +15,11 @@
  */
 package org.codelibs.core.misc;
 
-import static org.codelibs.core.collection.CollectionsUtil.newLinkedList;
 import static org.codelibs.core.misc.AssertionUtil.assertArgumentNotNull;
 
 import java.beans.Introspector;
 import java.util.Deque;
+import java.util.LinkedList;
 
 /**
  * Utility class for disposing of resources at the end of an application.
@@ -39,7 +39,7 @@ public abstract class DisposableUtil {
     }
 
     /** Registered {@link Disposable} */
-    protected static final Deque<Disposable> disposables = newLinkedList();
+    protected static final Deque<Disposable> disposables = new LinkedList<>();
 
     /**
      * Registers a disposable resource.
@@ -79,18 +79,24 @@ public abstract class DisposableUtil {
 
     /**
      * Disposes of all registered resources.
+     * <p>
+     * No lock is held while a resource is disposed of, so other threads can register and unregister resources meanwhile. A
+     * resource registered during this call is disposed of by it as well.
+     * </p>
      */
-    public static synchronized void dispose() {
-        while (!disposables.isEmpty()) {
-            final Disposable disposable = disposables.removeLast();
+    public static void dispose() {
+        for (Disposable disposable = pollLast(); disposable != null; disposable = pollLast()) {
             try {
                 disposable.dispose();
             } catch (final Throwable t) {
                 System.err.println("[DisposableUtil] Failed to dispose resource: " + t.getClass().getName() + ": " + t.getMessage()); // must not use Logger.
             }
         }
-        disposables.clear();
         Introspector.flushCaches();
+    }
+
+    private static synchronized Disposable pollLast() {
+        return disposables.pollLast();
     }
 
 }

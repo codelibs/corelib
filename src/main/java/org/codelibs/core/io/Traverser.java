@@ -17,11 +17,15 @@ package org.codelibs.core.io;
 
 /**
  * Object representing a collection of classes or resources.
+ * <p>
+ * An instance may hold an open file, so close it after use, for example with try-with-resources.
+ * </p>
  *
  * @author koichik
  * @see TraversalUtil
  */
-public interface Traverser {
+@SuppressWarnings("overloads") // forEach is told apart by the parameter type of the lambda
+public interface Traverser extends AutoCloseable {
 
     /**
      * Returns <code>true</code> if the class file corresponding to the specified class name exists in the resources handled by this instance.
@@ -57,6 +61,7 @@ public interface Traverser {
     /**
      * Performs post-processing of resources.
      */
+    @Override
     void close();
 
 }

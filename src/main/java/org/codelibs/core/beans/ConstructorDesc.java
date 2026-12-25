@@ -66,14 +66,14 @@ public interface ConstructorDesc {
     boolean isParameterized(int index);
 
     /**
-     * Returns an array of {@link ParameterizedClassDesc} representing the parameter types of the method.
+     * Returns an array of {@link ParameterizedClassDesc} representing the parameter types of the constructor.
      *
-     * @return An array of {@link ParameterizedClassDesc} representing the parameter types of the method
+     * @return An array of {@link ParameterizedClassDesc} representing the parameter types of the constructor
      */
     ParameterizedClassDesc[] getParameterizedClassDescs();
 
     /**
-     * Returns the element type if the parameter type of the method is a parameterized {@link Collection}.
+     * Returns the element type if the parameter type of the constructor is a parameterized {@link Collection}.
      *
      * @param index
      *            The index of the parameter
@@ -82,7 +82,7 @@ public interface ConstructorDesc {
     Class<?> getElementClassOfCollection(int index);
 
     /**
-     * Returns the key type if the parameter type of the method is a parameterized {@link Map}.
+     * Returns the key type if the parameter type of the constructor is a parameterized {@link Map}.
      *
      * @param index
      *            The index of the parameter
@@ -91,7 +91,7 @@ public interface ConstructorDesc {
     Class<?> getKeyClassOfMap(int index);
 
     /**
-     * Returns the value type if the parameter type of the method is a parameterized {@link Map}.
+     * Returns the value type if the parameter type of the constructor is a parameterized {@link Map}.
      *
      * @param index
      *            The index of the parameter

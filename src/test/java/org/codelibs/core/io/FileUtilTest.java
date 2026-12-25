@@ -17,20 +17,25 @@ package org.codelibs.core.io;
 
 import static org.codelibs.core.io.FileUtil.readBytes;
 import static org.hamcrest.CoreMatchers.is;
+import static org.hamcrest.MatcherAssert.assertThat;
 import static org.junit.Assert.assertFalse;
-import static org.junit.Assert.assertThat;
+import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
 
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.IOException;
+import java.io.StringReader;
 import java.net.URL;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 
+import org.codelibs.core.exception.EmptyArgumentException;
 import org.codelibs.core.exception.IORuntimeException;
+import org.codelibs.core.exception.NullArgumentException;
 import org.codelibs.core.net.URLUtil;
 import org.junit.Rule;
 import org.junit.Test;
@@ -398,6 +403,110 @@ public class FileUtilTest {
         final byte[] actual = FileUtil.readBytes(file, expected.length);
         assertThat(actual.length, is(expected.length));
         assertThat(actual, is(expected));
+    }
+
+    /**
+     * @throws Exception
+     */
+    @Test
+    public void testWriteBytes() throws Exception {
+        final File file = new File(tempFolder.getRoot(), "written.dat");
+        final byte[] bytes = { 0, 1, 2, 3 };
+
+        FileUtil.writeBytes(file.getPath(), bytes);
+
+        assertThat(Files.readAllBytes(file.toPath()), is(bytes));
+    }
+
+    /**
+     * @throws Exception
+     */
+    @Test
+    public void testWriteBytes_InvalidArguments() throws Exception {
+        final File file = tempFolder.newFile("kept.dat");
+        Files.writeString(file.toPath(), "content");
+
+        assertThrows(EmptyArgumentException.class, () -> FileUtil.writeBytes(null, new byte[0]));
+        assertThrows(EmptyArgumentException.class, () -> FileUtil.writeBytes("", new byte[0]));
+        assertThrows(NullArgumentException.class, () -> FileUtil.writeBytes(file.getPath(), null));
+        assertThat(Files.readString(file.toPath()), is("content"));
+    }
+
+    /**
+     * Single byte text fills a buffer of the file size exactly; that must not count as exceeding the limit.
+     *
+     * @throws Exception
+     */
+    @Test
+    public void testReadUTF8_LargeAsciiFile() throws Exception {
+        final File file = tempFolder.newFile("ascii.txt");
+        final String content = "a".repeat(6 * 1024 * 1024);
+        Files.writeString(file.toPath(), content);
+
+        assertThat(FileUtil.readUTF8(file).equals(content), is(true));
+        assertThat(FileUtil.readText(file, "UTF-8").length(), is(content.length()));
+    }
+
+    /**
+     * @throws Exception
+     */
+    @Test
+    public void testRead_SizeLimit() throws Exception {
+        final int limit = FileUtil.MAX_BUF_SIZE;
+
+        assertThat(FileUtil.read(new StringReader("a".repeat(limit)), limit).length(), is(limit));
+        assertThrows(IORuntimeException.class, () -> FileUtil.read(new StringReader("a".repeat(limit + 1)), limit));
+        assertThrows(IORuntimeException.class, () -> FileUtil.read(new StringReader("a".repeat(limit + 1)), 0));
+    }
+
+    /**
+     * The buffer grows whatever the initial capacity is.
+     *
+     * @throws Exception
+     */
+    @Test(timeout = 10000)
+    public void testRead_InitialCapacity() throws Exception {
+        final String content = "0123456789".repeat(1000);
+
+        for (final int capacity : new int[] { -1, 0, 1, content.length(), Integer.MAX_VALUE }) {
+            assertThat(FileUtil.read(new StringReader(content), capacity), is(content));
+        }
+    }
+
+    /**
+     * @throws Exception
+     */
+    @Test(timeout = 10000)
+    public void testReadBytes_NamedPipe() throws Exception {
+        final byte[] content = "x".repeat(10000).getBytes(StandardCharsets.US_ASCII);
+
+        assertThat(FileUtil.readBytes(CopyUtilTest.newFifo(tempFolder.newFolder(), content)), is(content));
+    }
+
+    /**
+     * The limit applies although a pipe reports no size.
+     *
+     * @throws Exception
+     */
+    @Test(timeout = 10000)
+    public void testReadBytes_NamedPipeOverLimit() throws Exception {
+        final File fifo = CopyUtilTest.newFifo(tempFolder.newFolder(), new byte[100]);
+
+        assertThrows(IORuntimeException.class, () -> FileUtil.readBytes(fifo, 99));
+    }
+
+    /**
+     * @throws Exception
+     */
+    @Test(timeout = 20000)
+    public void testDeleteInBackground() throws Exception {
+        final File file = tempFolder.newFile("delete.txt");
+
+        FileUtil.deleteInBackground(file);
+
+        while (file.exists()) {
+            Thread.sleep(50);
+        }
     }
 
     private String getPath(final String fileName) {

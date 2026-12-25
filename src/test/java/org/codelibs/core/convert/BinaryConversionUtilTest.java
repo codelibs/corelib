@@ -17,26 +17,19 @@ package org.codelibs.core.convert;
 
 import static org.hamcrest.CoreMatchers.is;
 import static org.hamcrest.CoreMatchers.nullValue;
-import static org.junit.Assert.assertThat;
+import static org.hamcrest.MatcherAssert.assertThat;
+import static org.junit.Assert.assertThrows;
 
 import java.nio.charset.StandardCharsets;
 
 import org.codelibs.core.exception.ClIllegalArgumentException;
-import org.junit.Rule;
 import org.junit.Test;
-import org.junit.rules.ExpectedException;
 
 /**
  * @author wyukawa
  *
  */
 public class BinaryConversionUtilTest {
-
-    /**
-     * @see org.junit.rules.ExpectedException
-     */
-    @Rule
-    public ExpectedException exception = ExpectedException.none();
 
     /**
      * Test method for
@@ -68,9 +61,9 @@ public class BinaryConversionUtilTest {
      */
     @Test
     public void testToBinaryException() {
-        exception.expect(ClIllegalArgumentException.class);
-        exception.expectMessage(is("[ECL0009]argument[o] is illegal. because class java.lang.Object."));
-        BinaryConversionUtil.toBinary(new Object());
+        final ClIllegalArgumentException e =
+                assertThrows(ClIllegalArgumentException.class, () -> BinaryConversionUtil.toBinary(new Object()));
+        assertThat(e.getMessage(), is("[ECL0009]argument[o] is illegal. because class java.lang.Object."));
     }
 
 }

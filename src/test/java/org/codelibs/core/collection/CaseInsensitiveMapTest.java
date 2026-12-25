@@ -15,14 +15,18 @@
  */
 package org.codelibs.core.collection;
 
+import static org.hamcrest.CoreMatchers.instanceOf;
 import static org.hamcrest.CoreMatchers.is;
 import static org.hamcrest.CoreMatchers.not;
 import static org.hamcrest.CoreMatchers.nullValue;
-import static org.junit.Assert.assertThat;
+import static org.hamcrest.MatcherAssert.assertThat;
 
+import java.util.AbstractMap.SimpleEntry;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 
 import org.junit.After;
 import org.junit.Before;
@@ -144,36 +148,67 @@ public class CaseInsensitiveMapTest {
      * @throws Exception
      */
     @Test
-    public void testPerformance() throws Exception {
-        for (int j = 0; j < 3; ++j) {
-            final int num = 100000;
-            final Map<String, String> hmap = new HashMap<String, String>();
-            final Map<String, String> cimap = new CaseInsensitiveMap<String>();
+    public void testClone() throws Exception {
+        final Object copy = map.clone();
+        assertThat(copy, is(instanceOf(CaseInsensitiveMap.class)));
+        @SuppressWarnings("unchecked")
+        final CaseInsensitiveMap<String> m = (CaseInsensitiveMap<String>) copy;
+        assertThat(m.get("ONE"), is("1"));
+        m.put("Three", "3");
+        assertThat(m.get("THREE"), is("3"));
+        assertThat(map.containsKey("three"), is(false));
+        assertThat(map.size(), is(2));
+    }
 
-            long start = System.currentTimeMillis();
-            for (int i = 0; i < num; i++) {
-                hmap.put("a" + String.valueOf(i), null);
-            }
-            System.out.println("HashMap.put:" + (System.currentTimeMillis() - start));
+    /**
+     * @throws Exception
+     */
+    @Test
+    public void testKeySetRemove() throws Exception {
+        final Set<String> keys = map.keySet();
+        assertThat(keys.contains("ONE"), is(true));
+        assertThat(keys.remove("ONE"), is(true));
+        assertThat(keys.remove("ONE"), is(false));
+        assertThat(map.containsKey("one"), is(false));
+        map.put("three", null);
+        assertThat(keys.remove("THREE"), is(true));
+        assertThat(keys.size(), is(1));
+        keys.clear();
+        assertThat(map.size(), is(0));
+    }
 
-            start = System.currentTimeMillis();
-            for (int i = 0; i < num; i++) {
-                cimap.put("a" + String.valueOf(i), null);
-            }
-            System.out.println("CaseInsensitiveMap.put:" + (System.currentTimeMillis() - start));
+    /**
+     * The result does not depend on which of the two collections is larger.
+     *
+     * @throws Exception
+     */
+    @Test
+    public void testKeySetRemoveAll() throws Exception {
+        assertThat(map.keySet().removeAll(List.of("ONE")), is(true));
+        assertThat(map.toString(), is("{two=2}"));
+        assertThat(map.keySet().removeAll(List.of("TWO", "x", "y")), is(true));
+        assertThat(map.isEmpty(), is(true));
+    }
 
-            start = System.currentTimeMillis();
-            for (int i = 0; i < num; i++) {
-                hmap.get("a" + String.valueOf(i));
-            }
-            System.out.println("HashMap.get:" + (System.currentTimeMillis() - start));
+    /**
+     * @throws Exception
+     */
+    @Test
+    public void testKeySetRetainAll() throws Exception {
+        assertThat(map.keySet().retainAll(List.of("ONE")), is(true));
+        assertThat(map.toString(), is("{one=1}"));
+        assertThat(map.keySet().retainAll(map.keySet()), is(false));
+    }
 
-            start = System.currentTimeMillis();
-            for (int i = 0; i < num; i++) {
-                cimap.get("a" + String.valueOf(i));
-            }
-            System.out.println("CaseInsensitiveMap.get:" + (System.currentTimeMillis() - start));
-        }
+    /**
+     * @throws Exception
+     */
+    @Test
+    public void testEntrySetIsCaseInsensitive() throws Exception {
+        assertThat(map.entrySet().contains(new SimpleEntry<>("ONE", "1")), is(true));
+        assertThat(map.entrySet().remove(new SimpleEntry<>("ONE", "x")), is(false));
+        assertThat(map.entrySet().remove(new SimpleEntry<>("ONE", "1")), is(true));
+        assertThat(map.toString(), is("{two=2}"));
     }
 
 }

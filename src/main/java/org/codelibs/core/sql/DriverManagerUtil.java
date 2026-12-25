@@ -21,7 +21,6 @@ import static org.codelibs.core.misc.AssertionUtil.assertArgumentNotNull;
 import java.sql.Driver;
 import java.sql.DriverManager;
 import java.sql.SQLException;
-import java.util.Enumeration;
 
 import org.codelibs.core.exception.SQLRuntimeException;
 import org.codelibs.core.lang.ClassUtil;
@@ -41,6 +40,10 @@ public abstract class DriverManagerUtil {
 
     /**
      * Registers a JDBC driver.
+     * <p>
+     * A driver usually registers itself when its class is loaded, and it is not registered a second time. JDBC 4 drivers
+     * on the class path are loaded automatically, so this is rarely needed for them.
+     * </p>
      *
      * @param driverClassName
      *            The class name of the JDBC driver to register. Must not be {@literal null} or an empty string.
@@ -49,6 +52,10 @@ public abstract class DriverManagerUtil {
         assertArgumentNotEmpty("driverClassName", driverClassName);
 
         final Class<Driver> clazz = ClassUtil.forName(driverClassName);
+        // initializing the class registers a driver that follows JDBC
+        if (DriverManager.drivers().anyMatch(driver -> driver.getClass() == clazz)) {
+            return;
+        }
         registerDriver(clazz);
     }
 
@@ -58,7 +65,7 @@ public abstract class DriverManagerUtil {
      * @param driverClass
      *            The class of the JDBC driver to register. Must not be {@literal null}.
      */
-    public static void registerDriver(final Class<Driver> driverClass) {
+    public static void registerDriver(final Class<? extends Driver> driverClass) {
         assertArgumentNotNull("driverClass", driverClass);
         registerDriver(ClassUtil.newInstance(driverClass));
     }
@@ -96,12 +103,15 @@ public abstract class DriverManagerUtil {
     }
 
     /**
-     * Deregisters all JDBC drivers associated with the current class loader.
+     * Deregisters all JDBC drivers loaded by the class loader of this class. Drivers loaded by its parent class loaders
+     * are left registered, because other applications may share them.
      */
     public static synchronized void deregisterAllDrivers() {
-        for (final Enumeration<Driver> e = DriverManager.getDrivers(); e.hasMoreElements();) {
-            deregisterDriver(e.nextElement());
-        }
+        final ClassLoader loader = DriverManagerUtil.class.getClassLoader();
+        DriverManager.drivers()
+                .filter(driver -> driver.getClass().getClassLoader() == loader)
+                .toList()
+                .forEach(DriverManagerUtil::deregisterDriver);
     }
 
 }

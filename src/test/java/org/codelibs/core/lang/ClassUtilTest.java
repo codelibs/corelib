@@ -19,8 +19,12 @@ import static org.codelibs.core.TestUtil.sameClass;
 import static org.hamcrest.CoreMatchers.is;
 import static org.hamcrest.CoreMatchers.not;
 import static org.hamcrest.CoreMatchers.nullValue;
-import static org.junit.Assert.assertThat;
+import static org.hamcrest.MatcherAssert.assertThat;
+import static org.junit.Assert.assertThrows;
 
+import java.util.Map;
+
+import org.codelibs.core.exception.ClassNotFoundRuntimeException;
 import org.codelibs.core.exception.EmptyArgumentException;
 import org.codelibs.core.exception.InstantiationRuntimeException;
 import org.codelibs.core.exception.InvocationTargetRuntimeException;
@@ -114,6 +118,7 @@ public class ClassUtilTest {
      *
      */
     @Test
+    @SuppressWarnings("deprecation")
     public void testGetPackageName() {
         assertThat(ClassUtil.getPackageName(getClass()), is("org.codelibs.core.lang"));
     }
@@ -146,11 +151,13 @@ public class ClassUtilTest {
      *
      */
     @Test
+    @SuppressWarnings("deprecation")
     public void testGetSimpleClassName() {
         assertThat(ClassUtil.getSimpleClassName(int.class), is("int"));
         assertThat(ClassUtil.getSimpleClassName(String.class), is("java.lang.String"));
         assertThat(ClassUtil.getSimpleClassName(int[].class), is("int[]"));
         assertThat(ClassUtil.getSimpleClassName(String[][].class), is("java.lang.String[][]"));
+        assertThat(ClassUtil.getSimpleClassName(Map.Entry[].class), is("java.util.Map$Entry[]"));
     }
 
     /**
@@ -222,6 +229,79 @@ public class ClassUtilTest {
     @Test(expected = InvocationTargetRuntimeException.class)
     public void testNewInstance_throwingConstructor() {
         ClassUtil.newInstance(ThrowingHoge.class);
+    }
+
+    /**
+     * Without a context class loader the class loader of this library is used.
+     */
+    @Test
+    public void testForName_noContextClassLoader() {
+        final ClassLoader context = Thread.currentThread().getContextClassLoader();
+        try {
+            Thread.currentThread().setContextClassLoader(null);
+            assertThat(ClassUtil.forName(StringUtil.class.getName()), is(sameClass(StringUtil.class)));
+            assertThat(ClassUtil.forNameNoException(StringUtil.class.getName()), is(sameClass(StringUtil.class)));
+        } finally {
+            Thread.currentThread().setContextClassLoader(context);
+        }
+    }
+
+    /**
+     * The exception tells which class was not found.
+     */
+    @Test
+    public void testForName_notFound() {
+        final ClassNotFoundRuntimeException e = assertThrows(ClassNotFoundRuntimeException.class, () -> ClassUtil.forName("no.such.Clazz"));
+        assertThat(e.getClassName(), is("no.such.Clazz"));
+    }
+
+    /**
+     * A missing class and a failing initializer give {@literal null}.
+     */
+    @Test
+    public void testForNameNoException_cannotBeLoaded() {
+        assertThat(ClassUtil.forNameNoException("no.such.Clazz"), is(nullValue()));
+        assertThat(ClassUtil.forNameNoException(getClass().getName() + "$FailingInitializer"), is(nullValue()));
+    }
+
+    /**
+     * An error which is not about linking is not reported as a missing class.
+     */
+    @Test
+    public void testForNameNoException_vmError() {
+        assertThrows(OutOfMemoryError.class, () -> ClassUtil.forNameNoException(getClass().getName() + "$OutOfMemoryInitializer"));
+    }
+
+    /**
+     * The lookup maps are shared by the whole VM, so they cannot be changed.
+     */
+    @Test
+    public void testPrimitiveMapsAreUnmodifiable() {
+        assertThrows(UnsupportedOperationException.class, () -> ClassUtil.wrapperToPrimitiveMap.put(Integer.class, int.class));
+        assertThrows(UnsupportedOperationException.class, () -> ClassUtil.primitiveToWrapperMap.put(int.class, Integer.class));
+        assertThrows(UnsupportedOperationException.class, () -> ClassUtil.primitiveNameToClassMap.put("int", int.class));
+    }
+
+    /** Class whose static initializer fails, used by {@link #testForNameNoException_cannotBeLoaded()}. */
+    public static class FailingInitializer {
+        static {
+            fail();
+        }
+
+        private static void fail() {
+            throw new IllegalStateException("boom");
+        }
+    }
+
+    /** Class whose static initializer throws an error, used by {@link #testForNameNoException_vmError()}. */
+    public static class OutOfMemoryInitializer {
+        static {
+            fail();
+        }
+
+        private static void fail() {
+            throw new OutOfMemoryError("boom");
+        }
     }
 
     /** Abstract class used by {@link #testNewInstance_abstract()}. */

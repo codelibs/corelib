@@ -18,7 +18,6 @@ package org.codelibs.core.lang;
 import static org.codelibs.core.misc.AssertionUtil.assertArgumentArrayIndex;
 import static org.codelibs.core.misc.AssertionUtil.assertArgumentNotNull;
 
-import java.lang.reflect.Array;
 import java.lang.reflect.GenericArrayType;
 import java.lang.reflect.GenericDeclaration;
 import java.lang.reflect.ParameterizedType;
@@ -26,11 +25,11 @@ import java.lang.reflect.Type;
 import java.lang.reflect.TypeVariable;
 import java.lang.reflect.WildcardType;
 import java.util.Collection;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-
-import org.codelibs.core.collection.CollectionsUtil;
 
 /**
  * Utility class for handling generics in Java.
@@ -59,11 +58,10 @@ public abstract class GenericsUtil {
         assertArgumentNotNull("type", type);
         assertArgumentNotNull("clazz", clazz);
 
-        if (type instanceof Class) {
-            return clazz.isAssignableFrom((Class<?>) type);
+        if (type instanceof final Class<?> rawClass) {
+            return clazz.isAssignableFrom(rawClass);
         }
-        if (type instanceof ParameterizedType) {
-            final ParameterizedType parameterizedType = ParameterizedType.class.cast(type);
+        if (type instanceof final ParameterizedType parameterizedType) {
             return isTypeOf(parameterizedType.getRawType(), clazz);
         }
         return false;
@@ -75,7 +73,8 @@ public abstract class GenericsUtil {
      * <li>If <code>type</code> is a <code>Class</code>, it is returned as-is.</li>
      * <li>If <code>type</code> is a parameterized type, its raw type is returned.</li>
      * <li>If <code>type</code> is a wildcard type, its (first) upper bound is returned.</li>
-     * <li>If <code>type</code> is an array, the raw class of its elements is returned.</li>
+     * <li>If <code>type</code> is an array, the array class whose component is the raw class of its elements is
+     * returned, or <code>null</code> if the elements have no raw class (for example <code>T[]</code>).</li>
      * <li>Otherwise, <code>null</code> is returned.</li>
      * </ul>
      *
@@ -89,8 +88,8 @@ public abstract class GenericsUtil {
         case ParameterizedType paramType -> getRawClass(paramType.getRawType());
         case WildcardType wildcard -> getRawClass(wildcard.getUpperBounds()[0]);
         case GenericArrayType arrayType -> {
-            Class<?> rawClass = getRawClass(arrayType.getGenericComponentType());
-            yield Array.newInstance(rawClass, 0).getClass();
+            final Class<?> rawClass = getRawClass(arrayType.getGenericComponentType());
+            yield rawClass == null ? null : rawClass.arrayType();
         }
         case null, default -> null;
         };
@@ -115,11 +114,11 @@ public abstract class GenericsUtil {
      * @see ParameterizedType#getActualTypeArguments()
      */
     public static Type[] getGenericParameters(final Type type) {
-        if (type instanceof ParameterizedType) {
-            return ParameterizedType.class.cast(type).getActualTypeArguments();
+        if (type instanceof final ParameterizedType parameterizedType) {
+            return parameterizedType.getActualTypeArguments();
         }
-        if (type instanceof GenericArrayType) {
-            return getGenericParameters(GenericArrayType.class.cast(type).getGenericComponentType());
+        if (type instanceof final GenericArrayType arrayType) {
+            return getGenericParameters(arrayType.getGenericComponentType());
         }
         return null;
     }
@@ -213,10 +212,10 @@ public abstract class GenericsUtil {
      * @return the element type of the array, or null if not an array of parameterized types
      */
     public static Type getElementTypeOfArray(final Type type) {
-        if (!(type instanceof GenericArrayType)) {
+        if (!(type instanceof final GenericArrayType arrayType)) {
             return null;
         }
-        return GenericArrayType.class.cast(type).getGenericComponentType();
+        return arrayType.getGenericComponentType();
     }
 
     /**
@@ -224,16 +223,18 @@ public abstract class GenericsUtil {
      * <p>
      * If <code>type</code> is not a parameterized {@link Collection}, <code>null</code> is returned.
      * </p>
+     * <p>
+     * For a parameterized subtype, the type argument is resolved through the class hierarchy to the one of
+     * {@link Collection}. If the hierarchy does not give one (a raw supertype), <code>null</code> is returned.
+     * </p>
      *
      * @param type
      *            the type to analyze
      * @return the element type of the collection, or null if not a parameterized collection
      */
     public static Type getElementTypeOfCollection(final Type type) {
-        if (!isTypeOf(type, Collection.class)) {
-            return null;
-        }
-        return getGenericParameter(type, 0);
+        assertArgumentNotNull("type", type);
+        return getTypeArgument(type, Collection.class, 0);
     }
 
     /**
@@ -241,16 +242,18 @@ public abstract class GenericsUtil {
      * <p>
      * If <code>type</code> is not a parameterized {@link List}, <code>null</code> is returned.
      * </p>
+     * <p>
+     * For a parameterized subtype, the type argument is resolved through the class hierarchy to the one of
+     * {@link List}. If the hierarchy does not give one (a raw supertype), <code>null</code> is returned.
+     * </p>
      *
      * @param type
      *            the type to analyze
      * @return the element type of the list, or null if not a parameterized list
      */
     public static Type getElementTypeOfList(final Type type) {
-        if (!isTypeOf(type, List.class)) {
-            return null;
-        }
-        return getGenericParameter(type, 0);
+        assertArgumentNotNull("type", type);
+        return getTypeArgument(type, List.class, 0);
     }
 
     /**
@@ -258,16 +261,18 @@ public abstract class GenericsUtil {
      * <p>
      * If <code>type</code> is not a parameterized {@link Set}, <code>null</code> is returned.
      * </p>
+     * <p>
+     * For a parameterized subtype, the type argument is resolved through the class hierarchy to the one of
+     * {@link Set}. If the hierarchy does not give one (a raw supertype), <code>null</code> is returned.
+     * </p>
      *
      * @param type
      *            the type to analyze
      * @return the element type of the set, or null if not a parameterized set
      */
     public static Type getElementTypeOfSet(final Type type) {
-        if (!isTypeOf(type, Set.class)) {
-            return null;
-        }
-        return getGenericParameter(type, 0);
+        assertArgumentNotNull("type", type);
+        return getTypeArgument(type, Set.class, 0);
     }
 
     /**
@@ -275,16 +280,18 @@ public abstract class GenericsUtil {
      * <p>
      * If <code>type</code> is not a parameterized {@link Map}, <code>null</code> is returned.
      * </p>
+     * <p>
+     * For a parameterized subtype, the type argument is resolved through the class hierarchy to the one of
+     * {@link Map}. If the hierarchy does not give one (a raw supertype), <code>null</code> is returned.
+     * </p>
      *
      * @param type
      *            the type to analyze
      * @return the key type of the map, or null if not a parameterized map
      */
     public static Type getKeyTypeOfMap(final Type type) {
-        if (!isTypeOf(type, Map.class)) {
-            return null;
-        }
-        return getGenericParameter(type, 0);
+        assertArgumentNotNull("type", type);
+        return getTypeArgument(type, Map.class, 0);
     }
 
     /**
@@ -292,16 +299,18 @@ public abstract class GenericsUtil {
      * <p>
      * If <code>type</code> is not a parameterized {@link Map}, <code>null</code> is returned.
      * </p>
+     * <p>
+     * For a parameterized subtype, the type argument is resolved through the class hierarchy to the one of
+     * {@link Map}. If the hierarchy does not give one (a raw supertype), <code>null</code> is returned.
+     * </p>
      *
      * @param type
      *            the type to analyze
      * @return the value type of the map, or null if not a parameterized map
      */
     public static Type getValueTypeOfMap(final Type type) {
-        if (!isTypeOf(type, Map.class)) {
-            return null;
-        }
-        return getGenericParameter(type, 1);
+        assertArgumentNotNull("type", type);
+        return getTypeArgument(type, Map.class, 1);
     }
 
     /**
@@ -315,7 +324,7 @@ public abstract class GenericsUtil {
     public static Map<TypeVariable<?>, Type> getTypeVariableMap(final Class<?> clazz) {
         assertArgumentNotNull("clazz", clazz);
 
-        final Map<TypeVariable<?>, Type> map = CollectionsUtil.newLinkedHashMap();
+        final Map<TypeVariable<?>, Type> map = new LinkedHashMap<>();
 
         final TypeVariable<?>[] typeParameters = clazz.getTypeParameters();
         for (final TypeVariable<?> typeParameter : typeParameters) {
@@ -376,8 +385,7 @@ public abstract class GenericsUtil {
      *            the map to which the type variables and type arguments are added
      */
     protected static void gatherTypeVariables(final Type type, final Map<TypeVariable<?>, Type> map) {
-        if (type instanceof ParameterizedType) {
-            final ParameterizedType parameterizedType = ParameterizedType.class.cast(type);
+        if (type instanceof final ParameterizedType parameterizedType) {
             final TypeVariable<?>[] typeVariables = GenericDeclaration.class.cast(parameterizedType.getRawType()).getTypeParameters();
             final Type[] actualTypes = parameterizedType.getActualTypeArguments();
             for (int i = 0; i < actualTypes.length; ++i) {
@@ -394,7 +402,10 @@ public abstract class GenericsUtil {
      * <li>If <code>type</code> is a wildcard type, its (first) upper bound is returned.</li>
      * <li>If <code>type</code> is a type variable and is a key in the given map, its actual type argument is returned.</li>
      * <li>If <code>type</code> is a type variable and is not a key in the given map, its (first) upper bound is returned.</li>
-     * <li>If <code>type</code> is an array, the actual class of its elements is returned.</li>
+     * <li>If <code>type</code> is a type variable that the given map maps back to itself (directly or through other type
+     * variables), its (first) upper bound is returned.</li>
+     * <li>If <code>type</code> is an array, the array class whose component is the actual class of its elements is
+     * returned.</li>
      * <li>Otherwise, <code>null</code> is returned.</li>
      * </ul>
      *
@@ -405,15 +416,27 @@ public abstract class GenericsUtil {
      * @return the actual class of the specified type
      */
     public static Class<?> getActualClass(final Type type, final Map<TypeVariable<?>, Type> map) {
+        return getActualClass(type, map, new HashSet<>());
+    }
+
+    private static Class<?> getActualClass(final Type type, final Map<TypeVariable<?>, Type> map, final Set<TypeVariable<?>> visiting) {
         return switch (type) {
         case Class<?> clazz -> clazz;
-        case ParameterizedType paramType -> getActualClass(paramType.getRawType(), map);
-        case WildcardType wildcard -> getActualClass(wildcard.getUpperBounds()[0], map);
-        case TypeVariable<?> typeVar -> map.containsKey(typeVar) ? getActualClass(map.get(typeVar), map)
-                : getActualClass(typeVar.getBounds()[0], map);
+        case ParameterizedType paramType -> getActualClass(paramType.getRawType(), map, visiting);
+        case WildcardType wildcard -> getActualClass(wildcard.getUpperBounds()[0], map, visiting);
+        case TypeVariable<?> typeVar -> {
+            if (!map.containsKey(typeVar)) {
+                yield getActualClass(typeVar.getBounds()[0], map, visiting);
+            }
+            if (!visiting.add(typeVar)) {
+                // An inner class extending its generic outer class maps a type variable to itself.
+                yield getActualClass(typeVar.getBounds()[0], Map.of(), visiting);
+            }
+            yield getActualClass(map.get(typeVar), map, visiting);
+        }
         case GenericArrayType arrayType -> {
-            Class<?> componentClass = getActualClass(arrayType.getGenericComponentType(), map);
-            yield Array.newInstance(componentClass, 0).getClass();
+            final Class<?> componentClass = getActualClass(arrayType.getGenericComponentType(), map, visiting);
+            yield componentClass == null ? null : componentClass.arrayType();
         }
         case null, default -> null;
         };
@@ -427,7 +450,8 @@ public abstract class GenericsUtil {
      * <li>If <code>type</code> is a parameterized type, its raw type is returned.</li>
      * <li>If <code>type</code> is a wildcard type, its (first) upper bound is returned.</li>
      * <li>If <code>type</code> is a type variable, its actual type argument is returned.</li>
-     * <li>If <code>type</code> is an array, the actual class of its elements is returned.</li>
+     * <li>If <code>type</code> is an array, the array class whose component is the actual class of its elements is
+     * returned.</li>
      * <li>Otherwise, <code>null</code> is returned.</li>
      * </ul>
      *
@@ -438,10 +462,10 @@ public abstract class GenericsUtil {
      * @return the actual element type of the array, or null if not an array of parameterized types
      */
     public static Class<?> getActualElementClassOfArray(final Type type, final Map<TypeVariable<?>, Type> map) {
-        if (!(type instanceof GenericArrayType)) {
+        if (!(type instanceof final GenericArrayType arrayType)) {
             return null;
         }
-        return getActualClass(GenericArrayType.class.cast(type).getGenericComponentType(), map);
+        return getActualClass(arrayType.getGenericComponentType(), map);
     }
 
     /**
@@ -452,7 +476,8 @@ public abstract class GenericsUtil {
      * <li>If <code>type</code> is a parameterized type, its raw type is returned.</li>
      * <li>If <code>type</code> is a wildcard type, its (first) upper bound is returned.</li>
      * <li>If <code>type</code> is a type variable, its actual type argument is returned.</li>
-     * <li>If <code>type</code> is an array, the actual class of its elements is returned.</li>
+     * <li>If <code>type</code> is an array, the array class whose component is the actual class of its elements is
+     * returned.</li>
      * <li>Otherwise, <code>null</code> is returned.</li>
      * </ul>
      *
@@ -463,10 +488,7 @@ public abstract class GenericsUtil {
      * @return the actual element type of the collection, or null if not a parameterized collection
      */
     public static Class<?> getActualElementClassOfCollection(final Type type, final Map<TypeVariable<?>, Type> map) {
-        if (!isTypeOf(type, Collection.class)) {
-            return null;
-        }
-        return getActualClass(getGenericParameter(type, 0), map);
+        return getActualClass(getElementTypeOfCollection(type), map);
     }
 
     /**
@@ -477,7 +499,8 @@ public abstract class GenericsUtil {
      * <li>If <code>type</code> is a parameterized type, its raw type is returned.</li>
      * <li>If <code>type</code> is a wildcard type, its (first) upper bound is returned.</li>
      * <li>If <code>type</code> is a type variable, its actual type argument is returned.</li>
-     * <li>If <code>type</code> is an array, the actual class of its elements is returned.</li>
+     * <li>If <code>type</code> is an array, the array class whose component is the actual class of its elements is
+     * returned.</li>
      * <li>Otherwise, <code>null</code> is returned.</li>
      * </ul>
      *
@@ -488,10 +511,7 @@ public abstract class GenericsUtil {
      * @return the actual element type of the list, or null if not a parameterized list
      */
     public static Class<?> getActualElementClassOfList(final Type type, final Map<TypeVariable<?>, Type> map) {
-        if (!isTypeOf(type, List.class)) {
-            return null;
-        }
-        return getActualClass(getGenericParameter(type, 0), map);
+        return getActualClass(getElementTypeOfList(type), map);
     }
 
     /**
@@ -502,7 +522,8 @@ public abstract class GenericsUtil {
      * <li>If <code>type</code> is a parameterized type, its raw type is returned.</li>
      * <li>If <code>type</code> is a wildcard type, its (first) upper bound is returned.</li>
      * <li>If <code>type</code> is a type variable, its actual type argument is returned.</li>
-     * <li>If <code>type</code> is an array, the actual class of its elements is returned.</li>
+     * <li>If <code>type</code> is an array, the array class whose component is the actual class of its elements is
+     * returned.</li>
      * <li>Otherwise, <code>null</code> is returned.</li>
      * </ul>
      *
@@ -513,10 +534,7 @@ public abstract class GenericsUtil {
      * @return the actual element type of the set, or null if not a parameterized set
      */
     public static Class<?> getActualElementClassOfSet(final Type type, final Map<TypeVariable<?>, Type> map) {
-        if (!isTypeOf(type, Set.class)) {
-            return null;
-        }
-        return getActualClass(getGenericParameter(type, 0), map);
+        return getActualClass(getElementTypeOfSet(type), map);
     }
 
     /**
@@ -527,7 +545,8 @@ public abstract class GenericsUtil {
      * <li>If <code>type</code> is a parameterized type, its raw type is returned.</li>
      * <li>If <code>type</code> is a wildcard type, its (first) upper bound is returned.</li>
      * <li>If <code>type</code> is a type variable, its actual type argument is returned.</li>
-     * <li>If <code>type</code> is an array, the actual class of its elements is returned.</li>
+     * <li>If <code>type</code> is an array, the array class whose component is the actual class of its elements is
+     * returned.</li>
      * <li>Otherwise, <code>null</code> is returned.</li>
      * </ul>
      *
@@ -538,10 +557,7 @@ public abstract class GenericsUtil {
      * @return the actual key type of the map, or null if not a parameterized map
      */
     public static Class<?> getActualKeyClassOfMap(final Type type, final Map<TypeVariable<?>, Type> map) {
-        if (!isTypeOf(type, Map.class)) {
-            return null;
-        }
-        return getActualClass(getGenericParameter(type, 0), map);
+        return getActualClass(getKeyTypeOfMap(type), map);
     }
 
     /**
@@ -552,7 +568,8 @@ public abstract class GenericsUtil {
      * <li>If <code>type</code> is a parameterized type, its raw type is returned.</li>
      * <li>If <code>type</code> is a wildcard type, its (first) upper bound is returned.</li>
      * <li>If <code>type</code> is a type variable, its actual type argument is returned.</li>
-     * <li>If <code>type</code> is an array, the actual class of its elements is returned.</li>
+     * <li>If <code>type</code> is an array, the array class whose component is the actual class of its elements is
+     * returned.</li>
      * <li>Otherwise, <code>null</code> is returned.</li>
      * </ul>
      *
@@ -563,10 +580,34 @@ public abstract class GenericsUtil {
      * @return the actual value type of the map, or null if not a parameterized map
      */
     public static Class<?> getActualValueClassOfMap(final Type type, final Map<TypeVariable<?>, Type> map) {
-        if (!isTypeOf(type, Map.class)) {
+        return getActualClass(getValueTypeOfMap(type), map);
+    }
+
+    /**
+     * Returns the type argument that the parameterized <code>type</code> gives to a type parameter of
+     * <code>target</code>, or <code>null</code> if there is none.
+     */
+    private static Type getTypeArgument(final Type type, final Class<?> target, final int index) {
+        if (!(type instanceof final ParameterizedType parameterizedType) || !isTypeOf(type, target)) {
             return null;
         }
-        return getActualClass(getGenericParameter(type, 1), map);
+        final Class<?> rawClass = (Class<?>) parameterizedType.getRawType();
+        final Type[] arguments = parameterizedType.getActualTypeArguments();
+        if (rawClass == target) {
+            return arguments[index];
+        }
+        final Map<TypeVariable<?>, Type> map = getTypeVariableMap(rawClass);
+        final TypeVariable<?>[] typeParameters = rawClass.getTypeParameters();
+        Type result = target.getTypeParameters()[index];
+        while (result instanceof final TypeVariable<?> typeVariable) {
+            for (int i = 0; i < typeParameters.length; ++i) {
+                if (typeParameters[i].equals(typeVariable)) {
+                    return arguments[i];
+                }
+            }
+            result = map.remove(typeVariable);
+        }
+        return result;
     }
 
 }

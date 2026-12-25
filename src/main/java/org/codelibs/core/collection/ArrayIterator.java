@@ -39,7 +39,9 @@ import org.codelibs.core.exception.ClUnsupportedOperationException;
  *
  * @author shot
  * @param <T> the type of array elements
+ * @deprecated Use a for-each loop over the array, or {@code Arrays.asList(items).iterator()}.
  */
+@Deprecated(since = "0.8.0", forRemoval = false)
 public class ArrayIterator<T> implements Iterator<T> {
 
     /** The array of elements to iterate over */
@@ -55,6 +57,8 @@ public class ArrayIterator<T> implements Iterator<T> {
      * @param items the array of elements to iterate (must not be {@literal null})
      * @return an {@link Iterable} wrapping the array
      */
+    @SafeVarargs
+    @SuppressWarnings("varargs")
     public static <T> Iterable<T> iterable(final T... items) {
         assertArgumentNotNull("items", items);
 
@@ -66,6 +70,8 @@ public class ArrayIterator<T> implements Iterator<T> {
      *
      * @param items the array of elements to iterate (must not be {@literal null})
      */
+    @SafeVarargs
+    @SuppressWarnings("varargs")
     public ArrayIterator(final T... items) {
         assertArgumentNotNull("items", items);
         this.items = items;

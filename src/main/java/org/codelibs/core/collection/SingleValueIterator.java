@@ -25,7 +25,9 @@ import org.codelibs.core.exception.ClUnsupportedOperationException;
  *
  * @author koichik
  * @param <E> the element type
+ * @deprecated Use {@code Collections.singletonList(value)}, or its {@code iterator()}.
  */
+@Deprecated(since = "0.8.0", forRemoval = false)
 public class SingleValueIterator<E> implements Iterator<E> {
 
     /** The only value returned by the iterator. */

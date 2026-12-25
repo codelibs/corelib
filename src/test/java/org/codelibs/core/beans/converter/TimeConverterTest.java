@@ -17,7 +17,9 @@ package org.codelibs.core.beans.converter;
 
 import static org.hamcrest.CoreMatchers.is;
 import static org.hamcrest.CoreMatchers.not;
-import static org.junit.Assert.assertThat;
+import static org.hamcrest.MatcherAssert.assertThat;
+
+import java.util.Locale;
 
 import org.junit.Test;
 
@@ -33,17 +35,34 @@ public class TimeConverterTest {
     public void testGetAsObjectAndGetAsString() throws Exception {
         final TimeConverter converter = new TimeConverter("HH:mm:ss");
         final java.sql.Time result = (java.sql.Time) converter.getAsObject("12:34:56");
-        System.out.println(result);
+        assertThat(result, is(java.sql.Time.valueOf("12:34:56")));
         assertThat(converter.getAsString(result), is("12:34:56"));
     }
 
     /**
      * @throws Exception
      */
+    @Test
     public void testIsTarget() throws Exception {
         final TimeConverter converter = new TimeConverter("yyyy/MM/dd");
         assertThat(converter.isTarget(java.sql.Time.class), is(true));
         assertThat(converter.isTarget(java.util.Date.class), is(not(true)));
+    }
+
+    /**
+     * A pattern with text fields must be formatted with the locale that is used to parse it.
+     */
+    @Test
+    public void testRoundTripOnOtherJvmLocale() {
+        final Locale jvmLocale = Locale.getDefault();
+        try {
+            Locale.setDefault(Locale.JAPAN);
+            final TimeConverter converter = new TimeConverter("h:mm:ss a");
+            final java.sql.Time value = java.sql.Time.valueOf("13:34:56");
+            assertThat(converter.getAsObject(converter.getAsString(value)), is((Object) value));
+        } finally {
+            Locale.setDefault(jvmLocale);
+        }
     }
 
 }

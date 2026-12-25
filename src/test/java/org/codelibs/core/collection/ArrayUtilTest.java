@@ -19,14 +19,17 @@ import static org.hamcrest.CoreMatchers.is;
 import static org.hamcrest.CoreMatchers.not;
 import static org.hamcrest.CoreMatchers.nullValue;
 import static org.hamcrest.CoreMatchers.sameInstance;
+import static org.hamcrest.MatcherAssert.assertThat;
 import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertFalse;
-import static org.junit.Assert.assertThat;
+import static org.junit.Assert.assertNotSame;
+import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
 
-import java.lang.reflect.Array;
+import java.util.ArrayList;
 import java.util.List;
 
+import org.codelibs.core.exception.ClIllegalArgumentException;
 import org.junit.Test;
 
 /**
@@ -240,19 +243,6 @@ public class ArrayUtilTest {
      * @throws Exception
      */
     @Test
-    public void testSetArrayValue() throws Exception {
-        final Object o = Array.newInstance(int.class, 3);
-        Array.set(o, 0, Integer.valueOf(1));
-        Array.set(o, 1, Integer.valueOf(2));
-        Array.set(o, 2, Integer.valueOf(3));
-        final int[] num = (int[]) o;
-        assertArrayEquals(new int[] { 1, 2, 3 }, num);
-    }
-
-    /**
-     * @throws Exception
-     */
-    @Test
     public void testToObjectArray() throws Exception {
         final Object[] a = ArrayUtil.toObjectArray(new int[] { 1, 5, 2 });
         assertArrayEquals(new Integer[] { Integer.valueOf(1), Integer.valueOf(5), Integer.valueOf(2) }, a);
@@ -261,9 +251,10 @@ public class ArrayUtilTest {
     /**
      * @throws Exception
      */
-    @Test(expected = IllegalArgumentException.class)
+    @Test
     public void testToObjectArray_NoArray() throws Exception {
-        ArrayUtil.toObjectArray("a");
+        final ClIllegalArgumentException e = assertThrows(ClIllegalArgumentException.class, () -> ArrayUtil.toObjectArray("a"));
+        assertThat(e.getMessage(), is("[ECL0009]argument[array] is illegal. because Argument(a) is not an array.."));
     }
 
     /**
@@ -299,6 +290,110 @@ public class ArrayUtilTest {
         assertFalse(ArrayUtil.isNotArray(new Object[] {}));
         assertFalse(ArrayUtil.isNotArray(new Object[] { "" }));
         assertFalse(ArrayUtil.isNotArray(new Object[] { "aaa" }));
+    }
+
+    /**
+     * @throws Exception
+     */
+    @Test
+    public void testToList_NoArray() throws Exception {
+        final ClIllegalArgumentException e = assertThrows(ClIllegalArgumentException.class, () -> ArrayUtil.toList("a"));
+        assertThat(e.getMessage(), is("[ECL0009]argument[array] is illegal. because Argument(a) is not an array.."));
+    }
+
+    /**
+     * @throws Exception
+     */
+    @Test
+    public void testToObjectArray_ObjectArray() throws Exception {
+        final String[] source = { "a", null };
+        final Object[] result = ArrayUtil.toObjectArray(source);
+        assertNotSame(source, result);
+        assertThat(result.getClass() == Object[].class, is(true));
+        assertArrayEquals(new Object[] { "a", null }, result);
+        final Object[] objects = { "a" };
+        assertNotSame(objects, ArrayUtil.toObjectArray(objects));
+    }
+
+    /**
+     * @throws Exception
+     */
+    @Test
+    public void testToList_ObjectArray() throws Exception {
+        final String[] source = { "a", null };
+        final List<String> list = ArrayUtil.toList(source);
+        assertThat(list.getClass() == ArrayList.class, is(true));
+        list.set(0, "b");
+        list.add("c");
+        assertThat(source[0], is("a"));
+        assertThat(list.size(), is(3));
+    }
+
+    /**
+     * @throws Exception
+     */
+    @Test
+    public void testAdd_primitives() throws Exception {
+        assertArrayEquals(new boolean[] { true, false }, ArrayUtil.add(new boolean[] { true }, false));
+        assertArrayEquals(new byte[] { 1, 2 }, ArrayUtil.add(new byte[] { 1 }, (byte) 2));
+        assertArrayEquals(new short[] { 1, 2 }, ArrayUtil.add(new short[] { 1 }, (short) 2));
+        assertArrayEquals(new int[] { 2 }, ArrayUtil.add(new int[0], 2));
+        assertArrayEquals(new long[] { 1L, 2L }, ArrayUtil.add(new long[] { 1L }, 2L));
+        assertArrayEquals(new float[] { 1f, 2f }, ArrayUtil.add(new float[] { 1f }, 2f), 0f);
+        assertArrayEquals(new double[] { 1d, 2d }, ArrayUtil.add(new double[] { 1d }, 2d), 0d);
+    }
+
+    /**
+     * @throws Exception
+     */
+    @Test
+    public void testAddAll_primitives() throws Exception {
+        assertArrayEquals(new boolean[] { true, false, true }, ArrayUtil.addAll(new boolean[] { true }, new boolean[] { false, true }));
+        assertArrayEquals(new byte[] { 1, 2, 3 }, ArrayUtil.addAll(new byte[] { 1 }, new byte[] { 2, 3 }));
+        assertArrayEquals(new short[] { 1, 2, 3 }, ArrayUtil.addAll(new short[] { 1 }, new short[] { 2, 3 }));
+        assertArrayEquals(new int[] { 1, 2, 3 }, ArrayUtil.addAll(new int[] { 1 }, new int[] { 2, 3 }));
+        assertArrayEquals(new long[] { 1L, 2L, 3L }, ArrayUtil.addAll(new long[] { 1L }, new long[] { 2L, 3L }));
+        assertArrayEquals(new float[] { 1f, 2f, 3f }, ArrayUtil.addAll(new float[] { 1f }, new float[] { 2f, 3f }), 0f);
+        assertArrayEquals(new double[] { 1d, 2d, 3d }, ArrayUtil.addAll(new double[] { 1d }, new double[] { 2d, 3d }), 0d);
+        assertArrayEquals(new char[] { 'a', 'b', 'c' }, ArrayUtil.addAll(new char[] { 'a' }, new char[] { 'b', 'c' }));
+    }
+
+    /**
+     * The new array has the runtime component type of the source array.
+     *
+     * @throws Exception
+     */
+    @Test
+    public void testAddKeepsComponentType() throws Exception {
+        final Object[] strings = new String[] { "a" };
+        assertThat(ArrayUtil.add(strings, "b").getClass() == String[].class, is(true));
+        assertThat(ArrayUtil.addAll(strings, new Object[] { "b" }).getClass() == String[].class, is(true));
+        assertThat(ArrayUtil.remove(strings, "a").getClass() == String[].class, is(true));
+        assertThrows(ArrayStoreException.class, () -> ArrayUtil.add(strings, Integer.valueOf(1)));
+        assertThrows(ArrayStoreException.class, () -> ArrayUtil.addAll(strings, new Object[] { Integer.valueOf(1) }));
+    }
+
+    /**
+     * @throws Exception
+     */
+    @Test
+    public void testRemoveOnlyElement() throws Exception {
+        assertArrayEquals(new String[0], ArrayUtil.remove(new String[] { "a" }, "a"));
+    }
+
+    /**
+     * @throws Exception
+     */
+    @Test
+    public void testIndexOf_NaN() throws Exception {
+        assertThat(ArrayUtil.indexOf(new float[] { 1f, Float.NaN }, Float.NaN), is(1));
+        assertThat(ArrayUtil.indexOf(new double[] { 1d, Double.NaN }, Double.NaN), is(1));
+        assertThat(ArrayUtil.contains(new float[] { Float.NaN }, Float.NaN), is(true));
+        assertThat(ArrayUtil.contains(new double[] { Double.NaN }, Double.NaN), is(true));
+        assertThat(ArrayUtil.indexOf(new float[] { 1f }, Float.NaN), is(-1));
+        assertThat(ArrayUtil.indexOf(new double[] { Double.NaN }, 1d), is(-1));
+        assertThat(ArrayUtil.indexOf(new float[] { -0.0f }, 0.0f), is(0));
+        assertThat(ArrayUtil.indexOf(new double[] { -0.0d }, 0.0d), is(0));
     }
 
 }

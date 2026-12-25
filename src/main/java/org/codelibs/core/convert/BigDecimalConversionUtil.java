@@ -19,6 +19,8 @@ import java.math.BigDecimal;
 import java.text.SimpleDateFormat;
 
 import org.codelibs.core.lang.StringUtil;
+import org.codelibs.core.misc.LocaleUtil;
+import org.codelibs.core.text.DecimalFormatUtil;
 
 /**
  * Utility class for conversions related to {@link BigDecimal}.
@@ -54,23 +56,23 @@ public abstract class BigDecimalConversionUtil {
      * @return The converted {@link BigDecimal}
      */
     public static BigDecimal toBigDecimal(final Object o, final String pattern) {
-        if (o == null) {
-            return null;
-        } else if (o instanceof BigDecimal) {
-            return (BigDecimal) o;
-        } else if (o instanceof java.util.Date) {
-            if (pattern != null) {
-                return new BigDecimal(new SimpleDateFormat(pattern).format(o));
-            }
-            return new BigDecimal(Long.toString(((java.util.Date) o).getTime()));
-        } else if (o instanceof String) {
-            final String s = (String) o;
-            if (StringUtil.isEmpty(s)) {
-                return null;
-            }
-            return normalize(new BigDecimal(s));
-        } else {
-            return normalize(new BigDecimal(o.toString()));
+        return switch (o) {
+        case null -> null;
+        case BigDecimal dec -> dec;
+        case java.util.Date d -> new BigDecimal(
+                pattern != null ? new SimpleDateFormat(pattern, LocaleUtil.getDefault()).format(d) : Long.toString(d.getTime()));
+        case Boolean b -> b ? BigDecimal.ONE : BigDecimal.ZERO;
+        case String s -> StringUtil.isEmpty(s) ? null : normalize(parse(s));
+        default -> normalize(new BigDecimal(o.toString()));
+        };
+    }
+
+    // The plain form (as BigDecimal.toString() writes it) comes first: the locale's grouping separator may be '.'.
+    private static BigDecimal parse(final String s) {
+        try {
+            return new BigDecimal(s);
+        } catch (final NumberFormatException e) {
+            return new BigDecimal(DecimalFormatUtil.normalize(s));
         }
     }
 
@@ -93,7 +95,8 @@ public abstract class BigDecimalConversionUtil {
      * @return The normalized data
      */
     private static BigDecimal normalize(final BigDecimal dec) {
-        return new BigDecimal(dec.toPlainString());
+        // same as parsing dec.toPlainString() again, whose cost grows quadratically with the exponent
+        return dec.scale() < 0 ? dec.setScale(0) : dec;
     }
 
 }

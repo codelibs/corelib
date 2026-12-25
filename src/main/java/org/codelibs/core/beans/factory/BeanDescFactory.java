@@ -15,10 +15,10 @@
  */
 package org.codelibs.core.beans.factory;
 
-import static org.codelibs.core.collection.CollectionsUtil.newConcurrentHashMap;
 import static org.codelibs.core.collection.CollectionsUtil.putIfAbsent;
 import static org.codelibs.core.misc.AssertionUtil.assertArgumentNotNull;
 
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentMap;
 
 import org.codelibs.core.beans.BeanDesc;
@@ -55,7 +55,7 @@ public abstract class BeanDescFactory {
     private static volatile boolean initialized;
 
     /** Cache of {@link BeanDesc} */
-    private static final ConcurrentMap<Class<?>, BeanDesc> beanDescCache = newConcurrentHashMap(1024);
+    private static final ConcurrentMap<Class<?>, BeanDesc> beanDescCache = new ConcurrentHashMap<>(1024);
 
     /** Disposable that clears the cache; a single stable instance so it can be deregistered. */
     private static final Disposable DISPOSABLE = BeanDescFactory::clear;
@@ -90,8 +90,9 @@ public abstract class BeanDescFactory {
     public static void initialize() {
         synchronized (BeanDescFactory.class) {
             if (!initialized) {
-                DisposableUtil.add(DISPOSABLE);
+                // set before registering: a concurrent clear() must not leave the flag set with nothing registered
                 initialized = true;
+                DisposableUtil.add(DISPOSABLE);
             }
         }
     }

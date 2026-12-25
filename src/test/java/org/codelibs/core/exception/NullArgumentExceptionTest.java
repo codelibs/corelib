@@ -16,7 +16,7 @@
 package org.codelibs.core.exception;
 
 import static org.hamcrest.CoreMatchers.is;
-import static org.junit.Assert.assertThat;
+import static org.hamcrest.MatcherAssert.assertThat;
 
 import java.util.Locale;
 
@@ -47,7 +47,6 @@ public class NullArgumentExceptionTest {
     @Test
     public void testErrorMessage_ja() throws Exception {
         // ## Arrange ##
-        Locale.setDefault(Locale.JAPANESE);
         final NullArgumentException nullArgumentException = new NullArgumentException("hoge");
         assertThat(nullArgumentException.getArgName(), is("hoge"));
         assertThat(nullArgumentException.getMessage(), is("[ECL0008]argument[hoge] is null."));
@@ -59,7 +58,7 @@ public class NullArgumentExceptionTest {
     @Test
     public void testErrorMessage_en() throws Exception {
         // ## Arrange ##
-        Locale.setDefault(Locale.ENGLISH);
+        LocaleUtil.setDefault(() -> Locale.ENGLISH);
         final NullArgumentException nullArgumentException = new NullArgumentException("hoge");
         assertThat(nullArgumentException.getArgName(), is("hoge"));
         assertThat(nullArgumentException.getMessage(), is("[ECL0008]argument[hoge] is null."));

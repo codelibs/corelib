@@ -66,11 +66,11 @@ public abstract class MethodUtil {
             return (T) method.invoke(target, args);
         } catch (final InvocationTargetException ex) {
             final Throwable t = ex.getCause();
-            if (t instanceof RuntimeException) {
-                throw (RuntimeException) t;
+            if (t instanceof final RuntimeException runtimeException) {
+                throw runtimeException;
             }
-            if (t instanceof Error) {
-                throw (Error) t;
+            if (t instanceof final Error error) {
+                throw error;
             }
             throw new InvocationTargetRuntimeException(method.getDeclaringClass(), ex);
         } catch (final IllegalAccessException ex) {
@@ -107,7 +107,7 @@ public abstract class MethodUtil {
      *
      * @param method
      *            The method. Cannot be {@literal null}
-     * @return <code>abstract</code> if the method is abstract
+     * @return {@literal true} if the method is abstract
      */
     public static boolean isAbstract(final Method method) {
         assertArgumentNotNull("method", method);
@@ -120,7 +120,7 @@ public abstract class MethodUtil {
      *
      * @param method
      *            The method. Cannot be {@literal null}
-     * @return <code>public</code> if the method is public
+     * @return {@literal true} if the method is public
      */
     public static boolean isPublic(final Method method) {
         assertArgumentNotNull("method", method);
@@ -133,7 +133,7 @@ public abstract class MethodUtil {
      *
      * @param method
      *            The method. Cannot be {@literal null}
-     * @return <code>static</code> if the method is static
+     * @return {@literal true} if the method is static
      */
     public static boolean isStatic(final Method method) {
         assertArgumentNotNull("method", method);
@@ -146,7 +146,7 @@ public abstract class MethodUtil {
      *
      * @param method
      *            The method. Cannot be {@literal null}
-     * @return <code>final </code> if the method is final
+     * @return {@literal true} if the method is final
      */
     public static boolean isFinal(final Method method) {
         assertArgumentNotNull("method", method);
@@ -160,7 +160,7 @@ public abstract class MethodUtil {
      * @param methodName
      *            The method name. Cannot be {@literal null} or empty
      * @param argTypes
-     *            The argument types
+     *            The argument types. A {@literal null} element is written as {@literal null}
      * @return The string representation of the method signature
      */
     public static String getSignature(final String methodName, final Class<?>... argTypes) {
@@ -170,7 +170,7 @@ public abstract class MethodUtil {
         buf.append(methodName).append("(");
         if (argTypes != null && argTypes.length > 0) {
             for (final Class<?> argType : argTypes) {
-                buf.append(argType.getName()).append(", ");
+                buf.append(argType == null ? "null" : argType.getName()).append(", ");
             }
             buf.setLength(buf.length() - 2);
         }
@@ -212,8 +212,8 @@ public abstract class MethodUtil {
     public static boolean isEqualsMethod(final Method method) {
         assertArgumentNotNull("method", method);
 
-        return method != null && method.getName().equals("equals") && method.getReturnType() == boolean.class
-                && method.getParameterTypes().length == 1 && method.getParameterTypes()[0] == Object.class;
+        return method.getName().equals("equals") && method.getReturnType() == boolean.class && method.getParameterCount() == 1
+                && method.getParameterTypes()[0] == Object.class;
     }
 
     /**
@@ -226,8 +226,7 @@ public abstract class MethodUtil {
     public static boolean isHashCodeMethod(final Method method) {
         assertArgumentNotNull("method", method);
 
-        return method != null && method.getName().equals("hashCode") && method.getReturnType() == int.class
-                && method.getParameterTypes().length == 0;
+        return method.getName().equals("hashCode") && method.getReturnType() == int.class && method.getParameterCount() == 0;
     }
 
     /**
@@ -240,8 +239,7 @@ public abstract class MethodUtil {
     public static boolean isToStringMethod(final Method method) {
         assertArgumentNotNull("method", method);
 
-        return method != null && method.getName().equals("toString") && method.getReturnType() == String.class
-                && method.getParameterTypes().length == 0;
+        return method.getName().equals("toString") && method.getReturnType() == String.class && method.getParameterCount() == 0;
     }
 
     /**

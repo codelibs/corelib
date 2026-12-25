@@ -25,6 +25,7 @@ import java.io.IOException;
 import java.io.OutputStream;
 import java.io.OutputStreamWriter;
 import java.io.Writer;
+import java.nio.charset.Charset;
 
 import org.codelibs.core.exception.IORuntimeException;
 
@@ -60,7 +61,8 @@ public abstract class WriterUtil {
     }
 
     /**
-     * Creates a {@link Writer} to output to a file with the default encoding.
+     * Creates a {@link Writer} to output to a file with the default charset
+     * ({@link java.nio.charset.Charset#defaultCharset()}, UTF-8 unless overridden).
      *
      * @param file the file (must not be {@literal null})
      * @return a {@link Writer} to output to the file
@@ -86,8 +88,10 @@ public abstract class WriterUtil {
         assertArgumentNotNull("file", file);
         assertArgumentNotEmpty("encoding", encoding);
 
+        // Resolve the charset first: opening the file truncates it, which must not happen for an unknown encoding.
+        final Charset charset = ReaderUtil.toCharset(encoding);
         try {
-            return new OutputStreamWriter(new FileOutputStream(file), encoding);
+            return new OutputStreamWriter(new FileOutputStream(file), charset);
         } catch (final IOException e) {
             throw new IORuntimeException(e);
         }

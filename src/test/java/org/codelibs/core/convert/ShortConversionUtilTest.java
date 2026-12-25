@@ -15,6 +15,12 @@
  */
 package org.codelibs.core.convert;
 
+import static org.junit.Assert.assertThrows;
+
+import java.math.BigDecimal;
+import java.math.BigInteger;
+import java.util.Date;
+
 import junit.framework.TestCase;
 
 /**
@@ -49,5 +55,30 @@ public class ShortConversionUtilTest extends TestCase {
      */
     public void testToShortForEmptyString() throws Exception {
         assertNull(ShortConversionUtil.toShort(""));
+    }
+
+    public void testToShortOutOfRange() throws Exception {
+        for (final Object o : new Object[] { 40000, -32769L, 32768.0f, Double.NaN, BigInteger.valueOf(32768),
+                new BigDecimal("1E1000000000"), new Date(1283820544000L) }) {
+            assertThrows(String.valueOf(o), NumberFormatException.class, () -> ShortConversionUtil.toShort(o));
+            assertThrows(String.valueOf(o), NumberFormatException.class, () -> ShortConversionUtil.toPrimitiveShort(o));
+        }
+    }
+
+    public void testToShortTruncatesFraction() throws Exception {
+        assertEquals(Short.valueOf((short) 32767), ShortConversionUtil.toShort(32767.9d));
+        assertEquals(Short.valueOf((short) -32768), ShortConversionUtil.toShort(new BigDecimal("-32768.5")));
+        assertEquals(Short.valueOf((short) 10), ShortConversionUtil.toShort(Long.valueOf(10)));
+    }
+
+    public void testToShortFromOtherTypes() throws Exception {
+        assertNull(ShortConversionUtil.toShort(null));
+        assertEquals((short) 0, ShortConversionUtil.toPrimitiveShort(null));
+        assertEquals(Short.valueOf((short) 1), ShortConversionUtil.toShort(Boolean.TRUE));
+        assertEquals((short) 0, ShortConversionUtil.toPrimitiveShort(Boolean.FALSE));
+        assertEquals(Short.valueOf((short) 100), ShortConversionUtil.toShort(new Date(100L)));
+        assertEquals((short) 100, ShortConversionUtil.toPrimitiveShort(new Date(100L)));
+        assertEquals(Short.valueOf((short) 12), ShortConversionUtil.toShort(new StringBuilder("12")));
+        assertEquals((short) 12, ShortConversionUtil.toPrimitiveShort(new StringBuilder("12")));
     }
 }

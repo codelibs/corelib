@@ -17,13 +17,13 @@ package org.codelibs.core.lang;
 
 import static org.hamcrest.CoreMatchers.is;
 import static org.hamcrest.CoreMatchers.nullValue;
+import static org.hamcrest.MatcherAssert.assertThat;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
-import static org.junit.Assert.assertThat;
 import static org.junit.Assert.assertTrue;
 
-import java.lang.reflect.Method;
+import java.util.Locale;
 
 import org.junit.Test;
 
@@ -267,7 +267,21 @@ public class StringUtilTest {
      */
     @Test
     public void testToHex2() throws Exception {
-        assertEquals("0001", StringUtil.toHex(1));
+        assertEquals("00000001", StringUtil.toHex(1));
+    }
+
+    /**
+     * Each byte has two digits, so different values give different text.
+     */
+    @Test
+    public void testToHex_int() {
+        assertEquals("00011000", StringUtil.toHex(0x00011000));
+        assertEquals("00110000", StringUtil.toHex(0x00110000));
+        assertEquals("ffffffff", StringUtil.toHex(-1));
+
+        final StringBuilder buf = new StringBuilder("x");
+        StringUtil.appendHex(buf, 0x0a0b0c0d);
+        assertEquals("x0a0b0c0d", buf.toString());
     }
 
     /**
@@ -361,6 +375,7 @@ public class StringUtilTest {
     }
 
     @Test
+    @SuppressWarnings("removal")
     public void testNewStringUnsafe() {
         assertNull(StringUtil.newStringUnsafe(null));
         char[] chars = new char[0];
@@ -370,4 +385,126 @@ public class StringUtilTest {
         chars = new char[] { 'a', 'b', 'c', ' ' };
         assertThat(StringUtil.newStringUnsafe(chars), is("abc "));
     }
+
+    /**
+     * The whole separator is skipped, not only its first character.
+     */
+    @Test
+    public void testSubstringToLast_longSeparator() {
+        assertEquals("b", StringUtil.substringToLast("a::b", "::"));
+        assertEquals("", StringUtil.substringToLast("a::", "::"));
+        assertEquals("a", StringUtil.substringFromLast("a::b", "::"));
+    }
+
+    /**
+     * The names do not depend on the default locale.
+     */
+    @Test
+    public void testCamelize_turkishLocale() {
+        final Locale locale = Locale.getDefault();
+        try {
+            Locale.setDefault(Locale.forLanguageTag("tr-TR"));
+            assertEquals("TitleId", StringUtil.camelize("TITLE_ID"));
+            assertEquals("TITLE_ID", StringUtil.decamelize("titleId"));
+            assertEquals("I", StringUtil.decamelize("i"));
+        } finally {
+            Locale.setDefault(locale);
+        }
+    }
+
+    /**
+     * Underscores are removed for one word as they are for several words.
+     */
+    @Test
+    public void testCamelize_underscoreAroundOneWord() {
+        assertEquals("Abc", StringUtil.camelize("_abc"));
+        assertEquals("Abc", StringUtil.camelize("ABC_"));
+        assertEquals("AbcDef", StringUtil.camelize("_abc_def"));
+        assertEquals("", StringUtil.camelize(""));
+    }
+
+    /**
+     *
+     */
+    @Test
+    public void testContains_null() {
+        assertFalse(StringUtil.contains("abc", (String) null));
+        assertFalse(StringUtil.contains("", (String) null));
+        assertFalse(StringUtil.contains((String) null, "a"));
+        assertTrue(StringUtil.contains("abc", ""));
+    }
+
+    /**
+     *
+     */
+    @Test
+    public void testSplit_eachCharacterIsSeparator() {
+        assertThat(StringUtil.split("a,,b", ","), is(new String[] { "a", "b" }));
+        assertThat(StringUtil.split("a, b c", ", "), is(new String[] { "a", "b", "c" }));
+    }
+
+    /**
+     *
+     */
+    @Test
+    public void testTrim_onlySpaceByDefault() {
+        assertEquals("\ta", StringUtil.ltrim("  \ta"));
+        assertEquals("a\n", StringUtil.rtrim("a\n  "));
+    }
+
+    /**
+     *
+     */
+    @Test
+    public void testReplace_adjacentAndMissing() {
+        assertEquals("xx", StringUtil.replace("aaaa", "aa", "x"));
+        assertEquals("abc", StringUtil.replace("abc", "d", "x"));
+        assertEquals("", StringUtil.replace("aa", "a", ""));
+        assertNull(StringUtil.replace("a", null, "x"));
+        assertNull(StringUtil.replace("a", "a", null));
+    }
+
+    /**
+     *
+     */
+    @Test
+    public void testIsBlank_whitespace() {
+        assertTrue(StringUtil.isBlank(null));
+        assertTrue(StringUtil.isBlank("\t\r\n\u3000"));
+        assertFalse(StringUtil.isBlank("\u00a0"));
+    }
+
+    /**
+     *
+     */
+    @Test
+    public void testIgnoreCase_emptyAndNull() {
+        assertTrue(StringUtil.startsWithIgnoreCase("abc", ""));
+        assertTrue(StringUtil.endsWithIgnoreCase("abc", ""));
+        assertFalse(StringUtil.startsWithIgnoreCase("abc", null));
+        assertFalse(StringUtil.endsWithIgnoreCase(null, "a"));
+    }
+
+    /**
+     *
+     */
+    @Test
+    public void testToHex_bytes() {
+        assertEquals("00007fff80", StringUtil.toHex(new byte[] { 0, 0, 127, -1, -128 }));
+        assertEquals("", StringUtil.toHex(new byte[0]));
+        assertEquals("", StringUtil.toHex((byte[]) null));
+    }
+
+    /**
+     *
+     */
+    @Test
+    public void testIsAsciiPrintable() {
+        assertFalse(StringUtil.isAsciiPrintable(null));
+        assertTrue(StringUtil.isAsciiPrintable(""));
+        assertTrue(StringUtil.isAsciiPrintable(" !ab-c~"));
+        assertFalse(StringUtil.isAsciiPrintable("a\u007f"));
+        assertFalse(StringUtil.isAsciiPrintable("a\tb"));
+    }
+
 }

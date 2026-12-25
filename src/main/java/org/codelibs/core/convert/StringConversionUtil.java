@@ -21,6 +21,8 @@ import java.text.DecimalFormat;
 import java.text.SimpleDateFormat;
 
 import org.codelibs.core.misc.Base64Util;
+import org.codelibs.core.misc.LocaleUtil;
+import org.codelibs.core.text.DecimalFormatSymbolsUtil;
 
 /**
  * Utility class for conversions related to {@link String}.
@@ -84,6 +86,10 @@ public abstract class StringConversionUtil {
 
     /**
      * Converts the given object to a string.
+     * <p>
+     * A {@literal byte} array is written as Base64; use {@link Base64Util#decode(String)} to get the bytes back
+     * ({@link BinaryConversionUtil#toBinary(Object)} returns the UTF-8 bytes of the string instead).
+     * </p>
      *
      * @param value
      *            The object to convert
@@ -108,13 +114,13 @@ public abstract class StringConversionUtil {
      * @param value
      *            The object to convert
      * @param pattern
-     *            The pattern string
+     *            The {@link DecimalFormat} pattern, applied with the symbols of {@link LocaleUtil#getDefault()}
      * @return The converted {@literal String}
      */
     public static String toString(final Number value, final String pattern) {
         if (value != null) {
             if (pattern != null) {
-                return new DecimalFormat(pattern).format(value);
+                return new DecimalFormat(pattern, DecimalFormatSymbolsUtil.getDecimalFormatSymbols()).format(value);
             }
             return value.toString();
         }
@@ -127,13 +133,14 @@ public abstract class StringConversionUtil {
      * @param value
      *            The object to convert
      * @param pattern
-     *            The pattern string
+     *            The {@link SimpleDateFormat} pattern, applied with {@link LocaleUtil#getDefault()}, the locale the date converters parse
+     *            with
      * @return The converted {@literal String}
      */
     public static String toString(final java.util.Date value, final String pattern) {
         if (value != null) {
             if (pattern != null) {
-                return new SimpleDateFormat(pattern).format(value);
+                return new SimpleDateFormat(pattern, LocaleUtil.getDefault()).format(value);
             }
             return value.toString();
         }
@@ -141,13 +148,50 @@ public abstract class StringConversionUtil {
     }
 
     /**
-     * Fixes a string created with Windows-specific mapping rules.
+     * Replaces the characters that the JIS mapping of Shift_JIS produces with the ones that the Windows mapping (Windows-31J) produces.
+     * <p>
+     * The name does not say the direction: this method changes text decoded with the JIS rules to the Windows characters. It does the same
+     * as {@link #toWindows31JCharacters(String)}.
+     * </p>
      *
      * @param source
-     *            String created with Windows-specific mapping rules
-     * @return The fixed string
+     *            The string
+     * @return The string with the Windows characters
+     * @deprecated Use {@link #toWindows31JCharacters(String)}.
      */
+    @Deprecated(since = "0.8.0", forRemoval = false)
     public static String fromWindowsMapping(final String source) {
+        return toWindows31JCharacters(source);
+    }
+
+    /**
+     * Replaces the characters that the Windows mapping (Windows-31J) of Shift_JIS produces with the ones that the JIS mapping produces.
+     * <p>
+     * The name does not say the direction: this method changes text decoded with the Windows rules to the JIS characters. It does the same
+     * as {@link #toJisCharacters(String)}.
+     * </p>
+     *
+     * @param source
+     *            The string
+     * @return The string with the JIS characters
+     * @deprecated Use {@link #toJisCharacters(String)}.
+     */
+    @Deprecated(since = "0.8.0", forRemoval = false)
+    public static String toWindowsMapping(final String source) {
+        return toJisCharacters(source);
+    }
+
+    /**
+     * Replaces the characters of the JIS mapping with those of the Windows mapping (Windows-31J):
+     * {@link #WAVE_DASH} with {@link #FULLWIDTH_TILDE}, {@link #DOUBLE_VERTICAL_LINE} with {@link #PARALLEL_TO},
+     * {@link #MINUS_SIGN} with {@link #FULLWIDTH_HYPHEN_MINUS}, {@link #CENT_SIGN} with {@link #FULLWIDTH_CENT_SIGN},
+     * {@link #POUND_SIGN} with {@link #FULLWIDTH_POUND_SIGN} and {@link #NOT_SIGN} with {@link #FULLWIDTH_NOT_SIGN}.
+     *
+     * @param source
+     *            The string
+     * @return The replaced string, or {@code source} if it is {@literal null} or empty
+     */
+    public static String toWindows31JCharacters(final String source) {
         if (isEmpty(source)) {
             return source;
         }
@@ -167,13 +211,16 @@ public abstract class StringConversionUtil {
     }
 
     /**
-     * Fixes a string to match Windows-specific mapping rules.
+     * Replaces the characters of the Windows mapping (Windows-31J) with those of the JIS mapping:
+     * {@link #FULLWIDTH_TILDE} with {@link #WAVE_DASH}, {@link #PARALLEL_TO} with {@link #DOUBLE_VERTICAL_LINE},
+     * {@link #FULLWIDTH_HYPHEN_MINUS} with {@link #MINUS_SIGN}, {@link #FULLWIDTH_CENT_SIGN} with {@link #CENT_SIGN},
+     * {@link #FULLWIDTH_POUND_SIGN} with {@link #POUND_SIGN} and {@link #FULLWIDTH_NOT_SIGN} with {@link #NOT_SIGN}.
      *
      * @param source
      *            The string
-     * @return The string fixed to match Windows-specific mapping rules
+     * @return The replaced string, or {@code source} if it is {@literal null} or empty
      */
-    public static String toWindowsMapping(final String source) {
+    public static String toJisCharacters(final String source) {
         if (isEmpty(source)) {
             return source;
         }

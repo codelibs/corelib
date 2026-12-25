@@ -27,8 +27,12 @@ import java.util.Set;
 /**
  * A {@link Set} implementation that stores its elements in a {@link LruHashMap}.
  * <p>
- * This set has a fixed maximum capacity. When the capacity is reached and a new element is added,
- * the least recently used element is removed.
+ * This set has a fixed maximum capacity. Only {@link #add(Object)} refreshes an element; {@link #contains(Object)}
+ * does not. When the capacity is exceeded, the element added least recently is removed.
+ * </p>
+ * <p>
+ * This class is not thread-safe; wrap it with {@link java.util.Collections#synchronizedSet(Set)} to share it between
+ * threads.
  * </p>
  * @author shinsuke
  * @param <E> the type of elements maintained by this set
@@ -56,7 +60,7 @@ public class LruHashSet<E> extends AbstractSet<E> implements Set<E>, Serializabl
 
     /**
      * Returns an iterator over the elements in this set. The elements are
-     * returned in no particular order.
+     * returned from the eldest to the one added most recently.
      *
      * @return an Iterator over the elements in this set.
      * @see ConcurrentModificationException

@@ -51,6 +51,10 @@ public abstract class DecimalFormatUtil {
     /**
      * Normalizes the string representation of a number by removing grouping separators
      * and representing the decimal point with '.'.
+     * <p>
+     * If the grouping separator of the locale is a space character (e.g. U+202F for French), any space character is
+     * removed. If it is U+2019 (e.g. for Swiss German), an apostrophe is removed too.
+     * </p>
      *
      * @param s
      *            A string representing a number
@@ -70,7 +74,7 @@ public abstract class DecimalFormatUtil {
         final StringBuilder buf = new StringBuilder(20);
         for (int i = 0; i < s.length(); ++i) {
             char c = s.charAt(i);
-            if (c == groupingSep) {
+            if (isGroupingSeparator(c, groupingSep)) {
                 continue;
             } else if (c == decimalSep) {
                 c = '.';
@@ -78,6 +82,11 @@ public abstract class DecimalFormatUtil {
             buf.append(c);
         }
         return buf.toString();
+    }
+
+    private static boolean isGroupingSeparator(final char c, final char groupingSep) {
+        // a no-break space or U+2019 is rarely typed, so the characters that look like them are accepted
+        return c == groupingSep || Character.isSpaceChar(groupingSep) && Character.isSpaceChar(c) || groupingSep == '\u2019' && c == '\'';
     }
 
 }

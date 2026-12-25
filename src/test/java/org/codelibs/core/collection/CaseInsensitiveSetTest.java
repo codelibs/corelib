@@ -17,8 +17,11 @@ package org.codelibs.core.collection;
 
 import static org.hamcrest.CoreMatchers.is;
 import static org.hamcrest.CoreMatchers.not;
-import static org.junit.Assert.assertThat;
+import static org.hamcrest.MatcherAssert.assertThat;
+import static org.junit.Assert.assertThrows;
 
+import java.util.List;
+import java.util.NoSuchElementException;
 import java.util.Set;
 
 import org.codelibs.core.io.SerializeUtil;
@@ -54,6 +57,73 @@ public class CaseInsensitiveSetTest {
         assertThat(copy.contains("ONE"), is(true));
         assertThat(copy.contains("Two"), is(true));
         assertThat(copy.contains("three"), is(not(true)));
+    }
+
+    /**
+     * @throws Exception
+     */
+    @Test
+    public void testAddAndRemove() throws Exception {
+        final CaseInsensitiveSet set = new CaseInsensitiveSet();
+        assertThat(set.add("one"), is(true));
+        assertThat(set.add("ONE"), is(false));
+        assertThat(set.size(), is(1));
+        assertThat(set.remove("One"), is(true));
+        assertThat(set.remove("One"), is(false));
+        assertThat(set.isEmpty(), is(true));
+    }
+
+    /**
+     * @throws Exception
+     */
+    @Test
+    public void testCollectionConstructor() throws Exception {
+        final CaseInsensitiveSet set = new CaseInsensitiveSet(List.of("One", "ONE", "two"));
+        assertThat(set.size(), is(2));
+        assertThat(set.contains("one"), is(true));
+        assertThat(set.contains("TWO"), is(true));
+    }
+
+    /**
+     * The result does not depend on which of the two collections is larger.
+     *
+     * @throws Exception
+     */
+    @Test
+    public void testRemoveAll() throws Exception {
+        final CaseInsensitiveSet single = new CaseInsensitiveSet(List.of("a"));
+        assertThat(single.removeAll(List.of("A")), is(true));
+        assertThat(single.isEmpty(), is(true));
+
+        final CaseInsensitiveSet set = new CaseInsensitiveSet(List.of("a", "b"));
+        assertThat(set.removeAll(List.of("A")), is(true));
+        assertThat(set.toString(), is("[b]"));
+        assertThat(set.removeAll(List.of("B", "x", "y")), is(true));
+        assertThat(set.isEmpty(), is(true));
+
+        final CaseInsensitiveSet self = new CaseInsensitiveSet(List.of("a", "b"));
+        assertThat(self.removeAll(self), is(true));
+        assertThat(self.isEmpty(), is(true));
+    }
+
+    /**
+     * @throws Exception
+     */
+    @Test
+    public void testRetainAll() throws Exception {
+        final CaseInsensitiveSet set = new CaseInsensitiveSet(List.of("a", "b"));
+        assertThat(set.retainAll(List.of("A")), is(true));
+        assertThat(set.toString(), is("[a]"));
+        assertThat(set.retainAll(set), is(false));
+        assertThat(set.size(), is(1));
+    }
+
+    /**
+     * @throws Exception
+     */
+    @Test
+    public void testIteratorOfEmptySet() throws Exception {
+        assertThrows(NoSuchElementException.class, () -> new CaseInsensitiveSet().iterator().next());
     }
 
 }

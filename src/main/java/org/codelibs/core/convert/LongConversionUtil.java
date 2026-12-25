@@ -18,6 +18,7 @@ package org.codelibs.core.convert;
 import java.text.SimpleDateFormat;
 
 import org.codelibs.core.lang.StringUtil;
+import org.codelibs.core.misc.LocaleUtil;
 import org.codelibs.core.text.DecimalFormatUtil;
 
 /**
@@ -52,14 +53,17 @@ public abstract class LongConversionUtil {
      * @param pattern
      *            the pattern string
      * @return the converted {@link Long}
+     * @throws NumberFormatException
+     *             if the source is not a number, or its integral part is out of range
      */
     public static Long toLong(final Object o, final String pattern) {
         return switch (o) {
         case null -> null;
         case Long l -> l;
-        case Number n -> n.longValue();
+        case Number n -> NumberConversionUtil.toLongInRange(n, Long.MIN_VALUE, Long.MAX_VALUE);
         case String s -> toLong(s);
-        case java.util.Date d -> pattern != null ? Long.valueOf(new SimpleDateFormat(pattern).format(d)) : d.getTime();
+        case java.util.Date d -> pattern != null ? Long.valueOf(new SimpleDateFormat(pattern, LocaleUtil.getDefault()).format(d))
+                : d.getTime();
         case Boolean b -> b ? 1L : 0L;
         default -> toLong(o.toString());
         };
@@ -91,13 +95,16 @@ public abstract class LongConversionUtil {
      * @param pattern
      *            the pattern string
      * @return the converted {@literal long}
+     * @throws NumberFormatException
+     *             if the source is not a number, or its integral part is out of range
      */
     public static long toPrimitiveLong(final Object o, final String pattern) {
         return switch (o) {
         case null -> 0L;
-        case Number n -> n.longValue();
+        case Number n -> NumberConversionUtil.toLongInRange(n, Long.MIN_VALUE, Long.MAX_VALUE);
         case String s -> toPrimitiveLong(s);
-        case java.util.Date d -> pattern != null ? Long.parseLong(new SimpleDateFormat(pattern).format(d)) : d.getTime();
+        case java.util.Date d -> pattern != null ? Long.parseLong(new SimpleDateFormat(pattern, LocaleUtil.getDefault()).format(d))
+                : d.getTime();
         case Boolean b -> b ? 1L : 0L;
         default -> toPrimitiveLong(o.toString());
         };

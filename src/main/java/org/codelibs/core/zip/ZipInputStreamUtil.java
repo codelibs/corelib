@@ -64,7 +64,10 @@ public abstract class ZipInputStreamUtil {
      * @param zis
      *            {@link ZipInputStream}. Must not be {@literal null}.
      * @see ZipInputStream#reset()
+     * @deprecated This always fails because {@link ZipInputStream} does not support {@code reset()}: open a new
+     *             {@link ZipInputStream} instead.
      */
+    @Deprecated(since = "0.8.0", forRemoval = false)
     public static void reset(final ZipInputStream zis) {
         assertArgumentNotNull("zis", zis);
 
@@ -76,7 +79,7 @@ public abstract class ZipInputStreamUtil {
     }
 
     /**
-     * Closes the {@link ZipInputStream}.
+     * Closes the current entry and positions the stream for the next one.
      * <p>
      * If {@link ZipInputStream#closeEntry()} throws an exception, an error message is logged.
      * The exception is not rethrown.

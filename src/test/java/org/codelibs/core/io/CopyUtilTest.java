@@ -17,20 +17,33 @@ package org.codelibs.core.io;
 
 import static org.codelibs.core.io.CopyUtil.copy;
 import static org.hamcrest.CoreMatchers.is;
-import static org.junit.Assert.assertThat;
+import static org.hamcrest.MatcherAssert.assertThat;
+import static org.junit.Assert.assertThrows;
+import static org.junit.Assume.assumeFalse;
+import static org.junit.Assume.assumeNoException;
+import static org.junit.Assume.assumeTrue;
 
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.File;
+import java.io.FileInputStream;
 import java.io.FileOutputStream;
+import java.io.IOException;
 import java.io.InputStream;
+import java.io.OutputStream;
 import java.io.Reader;
 import java.io.StringReader;
 import java.io.StringWriter;
 import java.net.URL;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 
+import org.codelibs.core.exception.IORuntimeException;
 import org.codelibs.core.net.URLUtil;
+import org.junit.Before;
+import org.junit.Rule;
 import org.junit.Test;
+import org.junit.rules.TemporaryFolder;
 
 /**
  * @author koichik
@@ -57,7 +70,18 @@ public class CopyUtilTest {
 
     File inputFile = URLUtil.toFile(url);
 
-    File outputFile = new File(inputFile.getParentFile(), ".out");
+    File outputFile;
+
+    @Rule
+    public TemporaryFolder tempFolder = new TemporaryFolder();
+
+    /**
+     * @throws Exception
+     */
+    @Before
+    public void setUp() throws Exception {
+        outputFile = tempFolder.newFile("out");
+    }
 
     /**
      * @throws Exception
@@ -214,6 +238,148 @@ public class CopyUtilTest {
             assertThat(FileUtil.readBytes(dest), is(expected));
         } finally {
             dest.delete();
+        }
+    }
+
+    /**
+     * A file input stream is copied from its current position, like any other stream, and is left at the end.
+     *
+     * @throws Exception
+     */
+    @Test
+    public void testFileInputStream_FromCurrentPosition() throws Exception {
+        final File src = newFile("HEADERbody");
+        try (FileInputStream in = new FileInputStream(src)) {
+            in.readNBytes(6);
+            assertThat(copy(in, outputFile), is(4L));
+            assertThat(Files.readString(outputFile.toPath()), is("body"));
+            assertThat(in.read(), is(-1));
+        }
+        try (FileInputStream in = new FileInputStream(src)) {
+            in.readNBytes(6);
+            assertThat(copy(in, os), is(4L));
+            assertThat(os.toString(), is("body"));
+            assertThat(in.read(), is(-1));
+        }
+    }
+
+    /**
+     * A named pipe has no size and cannot seek, but its content must still be copied.
+     *
+     * @throws Exception
+     */
+    @Test(timeout = 10000)
+    public void testFileToFile_NamedPipe() throws Exception {
+        final byte[] content = "x".repeat(10000).getBytes(StandardCharsets.US_ASCII);
+        final File fifo = newFifo(tempFolder.getRoot(), content);
+
+        assertThat(copy(fifo, outputFile), is((long) content.length));
+        assertThat(Files.readAllBytes(outputFile.toPath()), is(content));
+    }
+
+    /**
+     * Opening the output truncates it, so copying a file onto itself is rejected and the file is kept.
+     *
+     * @throws Exception
+     */
+    @Test
+    public void testCopyOntoItself() throws Exception {
+        final File file = newFile("content");
+        final File sameFile = new File(new File(file.getParentFile(), "."), file.getName());
+        final URL fileUrl = file.toURI().toURL();
+
+        final Runnable[] copies = { () -> copy(file, file), () -> copy(file, sameFile), () -> copy(file, "UTF-8", file),
+                () -> copy(file, file, "UTF-8"), () -> copy(file, "Shift_JIS", file, "UTF-8"), () -> copy(fileUrl, file),
+                () -> copy(fileUrl, "UTF-8", file), () -> copy(fileUrl, file, "UTF-8"), () -> copy(fileUrl, "Shift_JIS", file, "UTF-8") };
+        for (final Runnable runnable : copies) {
+            assertThrows(IORuntimeException.class, runnable::run);
+            assertThat(Files.readString(file.toPath()), is("content"));
+        }
+    }
+
+    /**
+     * An unknown encoding must be reported before the output file is truncated.
+     *
+     * @throws Exception
+     */
+    @Test
+    public void testUnknownEncodingKeepsOutputFile() throws Exception {
+        final File file = newFile("content");
+        final File src = newFile("source");
+        final URL srcUrl = src.toURI().toURL();
+
+        final Runnable[] copies = { () -> copy("x", file, "UTF_8N"), () -> copy(src, file, "UTF_8N"), () -> copy(srcUrl, "UTF_8N", file),
+                () -> copy(srcUrl, "UTF_8N", file, "UTF-8"), () -> copy(srcUrl, file, "bad name") };
+        for (final Runnable runnable : copies) {
+            assertThrows(IORuntimeException.class, runnable::run);
+            assertThat(Files.readString(file.toPath()), is("content"));
+        }
+    }
+
+    /**
+     * A stateful encoding needs its closing escape sequence, and the stream must stay open.
+     *
+     * @throws Exception
+     */
+    @Test
+    public void testTextToOutputStream_StatefulEncoding() throws Exception {
+        final String text = "あ";
+        final byte[] expected = text.getBytes("ISO-2022-JP");
+
+        final CloseCheckOutputStream fromString = new CloseCheckOutputStream();
+        assertThat(copy(text, fromString, "ISO-2022-JP"), is(1L));
+        assertThat(fromString.toByteArray(), is(expected));
+        assertThat(fromString.closed, is(false));
+
+        final CloseCheckOutputStream fromReader = new CloseCheckOutputStream();
+        assertThat(copy(new StringReader(text), fromReader, "ISO-2022-JP"), is(1L));
+        assertThat(fromReader.toByteArray(), is(expected));
+        assertThat(fromReader.closed, is(false));
+    }
+
+    /**
+     * @throws Exception
+     */
+    @Test
+    public void testBytesToFile() throws Exception {
+        assertThat(copy(srcBytes, outputFile), is((long) srcBytes.length));
+        assertThat(Files.readAllBytes(outputFile.toPath()), is(srcBytes));
+    }
+
+    private File newFile(final String content) throws IOException {
+        final File file = tempFolder.newFile();
+        Files.writeString(file.toPath(), content);
+        return file;
+    }
+
+    /** Creates a named pipe which delivers the content once; skips the test where there is none, as on Windows. */
+    static File newFifo(final File dir, final byte[] content) throws InterruptedException {
+        assumeFalse(System.getProperty("os.name").startsWith("Windows"));
+        final File fifo = new File(dir, "fifo");
+        try {
+            assumeTrue(new ProcessBuilder("mkfifo", fifo.getPath()).start().waitFor() == 0);
+        } catch (final IOException e) {
+            assumeNoException(e);
+        }
+        final Thread writer = new Thread(() -> {
+            try (OutputStream out = new FileOutputStream(fifo)) {
+                out.write(content);
+            } catch (final IOException ignore) {
+                // the reader has gone
+            }
+        });
+        writer.setDaemon(true);
+        writer.start();
+        return fifo;
+    }
+
+    private static class CloseCheckOutputStream extends ByteArrayOutputStream {
+
+        boolean closed;
+
+        @Override
+        public void close() {
+            closed = true;
         }
     }
 

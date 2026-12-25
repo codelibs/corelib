@@ -19,6 +19,9 @@ import static org.codelibs.core.collection.EnumerationIterator.iterable;
 import static org.codelibs.core.misc.AssertionUtil.assertArgumentNotNull;
 
 import java.io.File;
+import java.nio.file.Path;
+import java.util.HashSet;
+import java.util.Set;
 import java.util.jar.JarEntry;
 import java.util.jar.JarFile;
 import java.util.zip.ZipEntry;
@@ -50,6 +53,9 @@ public abstract class ClassTraversalUtil {
 
     /** The entry prefix for class files inside a WAR file. */
     protected static final String WEB_INF_CLASSES_PATH = "WEB-INF/classes/";
+
+    /** The file name of a module descriptor, which is not a loadable class. */
+    private static final String MODULE_INFO = "module-info.class";
 
     /**
      * Processes the directory under the root directory.
@@ -110,6 +116,10 @@ public abstract class ClassTraversalUtil {
      * For example, if the prefix is <code>/aaa/bbb/</code> and the Jar file contains <code>/aaa/bbb/ccc/ddd/Eee.class</code>,
      * the handler receives the package name <code>ccc.ddd</code> and the class name <code>Eee</code>.
      * </p>
+     * <p>
+     * Entries which are not classes of an application are skipped: <code>module-info.class</code> and anything under
+     * <code>META-INF/</code> (such as the versioned classes of a multi-release Jar) directly below the prefix.
+     * </p>
      *
      * @param jarFile the Jar file (must not be {@literal null})
      * @param prefix the prefix that the resource name to traverse must contain (must not be {@literal null}).
@@ -124,7 +134,7 @@ public abstract class ClassTraversalUtil {
         final int startPos = prefix.length();
         for (final JarEntry entry : iterable(jarFile.entries())) {
             final String entryName = entry.getName().replace('\\', '/');
-            if (entryName.startsWith(prefix) && entryName.endsWith(CLASS_SUFFIX)) {
+            if (isClassEntry(entryName, prefix)) {
                 final String className = entryName.substring(startPos, entryName.length() - CLASS_SUFFIX.length()).replace('/', '.');
                 final int pos = className.lastIndexOf('.');
                 final String packageName = pos == -1 ? null : className.substring(0, pos);
@@ -154,6 +164,9 @@ public abstract class ClassTraversalUtil {
      * For example, if the prefix is <code>/aaa/bbb/</code> and the input stream contains <code>/aaa/bbb/ccc/ddd/Eee.class</code>,
      * the handler receives the package name <code>ccc.ddd</code> and the class name <code>Eee</code>.
      * </p>
+     * <p>
+     * <code>module-info.class</code> and anything under <code>META-INF/</code> directly below the prefix are skipped.
+     * </p>
      *
      * @param zipInputStream the ZIP file input stream (must not be {@literal null})
      * @param prefix the prefix that the resource name to traverse must contain (must not be {@literal null}).
@@ -170,7 +183,7 @@ public abstract class ClassTraversalUtil {
         while ((entry = ZipInputStreamUtil.getNextEntry(zipInputStream)) != null) {
             try {
                 final String entryName = entry.getName().replace('\\', '/');
-                if (entryName.startsWith(prefix) && entryName.endsWith(CLASS_SUFFIX)) {
+                if (isClassEntry(entryName, prefix)) {
                     final String className = entryName.substring(startPos, entryName.length() - CLASS_SUFFIX.length()).replace('/', '.');
                     final int pos = className.lastIndexOf('.');
                     final String packageName = pos == -1 ? null : className.substring(0, pos);
@@ -191,19 +204,34 @@ public abstract class ClassTraversalUtil {
      * @param handler the handler to process classes
      */
     protected static void traverseFileSystem(final File dir, final String packageName, final ClassHandler handler) {
+        traverseFileSystem(dir, packageName, handler, new HashSet<>());
+    }
+
+    private static void traverseFileSystem(final File dir, final String packageName, final ClassHandler handler,
+            final Set<Path> ancestors) {
         final File[] files = dir.listFiles();
         if (files == null) {
             return;
         }
+        final Path realDir = ResourceTraversalUtil.toRealPath(dir);
+        if (!ancestors.add(realDir)) {
+            return; // a link back to a directory which is being traversed
+        }
         for (final File file : files) {
             final String fileName = file.getName();
             if (file.isDirectory()) {
-                traverseFileSystem(file, ClassUtil.concatName(packageName, fileName), handler);
-            } else if (fileName.endsWith(".class")) {
+                traverseFileSystem(file, ClassUtil.concatName(packageName, fileName), handler, ancestors);
+            } else if (fileName.endsWith(CLASS_SUFFIX) && !MODULE_INFO.equals(fileName)) {
                 final String shortClassName = fileName.substring(0, fileName.length() - CLASS_SUFFIX.length());
                 handler.processClass(packageName, shortClassName);
             }
         }
+        ancestors.remove(realDir);
+    }
+
+    private static boolean isClassEntry(final String entryName, final String prefix) {
+        return entryName.startsWith(prefix) && entryName.endsWith(CLASS_SUFFIX) && !entryName.startsWith("META-INF/", prefix.length())
+                && !entryName.substring(prefix.length()).equals(MODULE_INFO);
     }
 
     /**

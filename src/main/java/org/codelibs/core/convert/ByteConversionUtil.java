@@ -18,6 +18,7 @@ package org.codelibs.core.convert;
 import java.text.SimpleDateFormat;
 
 import org.codelibs.core.lang.StringUtil;
+import org.codelibs.core.misc.LocaleUtil;
 import org.codelibs.core.text.DecimalFormatUtil;
 
 /**
@@ -52,26 +53,20 @@ public abstract class ByteConversionUtil {
      * @param pattern
      *            The pattern string
      * @return The converted {@link Byte}
+     * @throws NumberFormatException
+     *             if the source is not a number, or its integral part is out of range
      */
     public static Byte toByte(final Object o, final String pattern) {
-        if (o == null) {
-            return null;
-        } else if (o instanceof Byte) {
-            return (Byte) o;
-        } else if (o instanceof Number) {
-            return ((Number) o).byteValue();
-        } else if (o instanceof String) {
-            return toByte((String) o);
-        } else if (o instanceof java.util.Date) {
-            if (pattern != null) {
-                return Byte.valueOf(new SimpleDateFormat(pattern).format(o));
-            }
-            return (byte) ((java.util.Date) o).getTime();
-        } else if (o instanceof Boolean) {
-            return ((Boolean) o) ? (byte) 1 : (byte) 0;
-        } else {
-            return toByte(o.toString());
-        }
+        return switch (o) {
+        case null -> null;
+        case Byte v -> v;
+        case Number n -> narrow(n);
+        case String s -> toByte(s);
+        case java.util.Date d -> pattern != null ? Byte.valueOf(new SimpleDateFormat(pattern, LocaleUtil.getDefault()).format(d))
+                : narrow(d.getTime());
+        case Boolean b -> b ? (byte) 1 : (byte) 0;
+        default -> toByte(o.toString());
+        };
     }
 
     private static Byte toByte(final String s) {
@@ -79,6 +74,10 @@ public abstract class ByteConversionUtil {
             return null;
         }
         return Byte.valueOf(DecimalFormatUtil.normalize(s));
+    }
+
+    private static byte narrow(final Number n) {
+        return (byte) NumberConversionUtil.toLongInRange(n, Byte.MIN_VALUE, Byte.MAX_VALUE);
     }
 
     /**
@@ -100,31 +99,12 @@ public abstract class ByteConversionUtil {
      * @param pattern
      *            The pattern string
      * @return The converted {@literal byte}
+     * @throws NumberFormatException
+     *             if the source is not a number, or its integral part is out of range
      */
     public static byte toPrimitiveByte(final Object o, final String pattern) {
-        if (o == null) {
-            return 0;
-        } else if (o instanceof Number) {
-            return ((Number) o).byteValue();
-        } else if (o instanceof String) {
-            return toPrimitiveByte((String) o);
-        } else if (o instanceof java.util.Date) {
-            if (pattern != null) {
-                return Byte.parseByte(new SimpleDateFormat(pattern).format(o));
-            }
-            return (byte) ((java.util.Date) o).getTime();
-        } else if (o instanceof Boolean) {
-            return ((Boolean) o) ? (byte) 1 : (byte) 0;
-        } else {
-            return toPrimitiveByte(o.toString());
-        }
-    }
-
-    private static byte toPrimitiveByte(final String s) {
-        if (StringUtil.isEmpty(s)) {
-            return 0;
-        }
-        return Byte.parseByte(DecimalFormatUtil.normalize(s));
+        final Byte v = toByte(o, pattern);
+        return v != null ? v : (byte) 0;
     }
 
 }

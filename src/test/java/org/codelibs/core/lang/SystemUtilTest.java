@@ -15,26 +15,76 @@
  */
 package org.codelibs.core.lang;
 
+import static org.hamcrest.CoreMatchers.is;
+import static org.hamcrest.CoreMatchers.nullValue;
+import static org.hamcrest.MatcherAssert.assertThat;
+
+import java.util.Map;
+
 import org.junit.Test;
 
 /**
- * @author wyukawa
+ * @author higa
  *
  */
 public class SystemUtilTest {
+
+    private static final String MISSING = "org.codelibs.core.lang.SystemUtilTest.missing";
 
     /**
      * @throws Exception
      */
     @Test
-    public void test() throws Exception {
-        System.out.println(SystemUtil.FILE_ENCODING);
-        System.out.println(SystemUtil.LINE_SEPARATOR);
-        System.out.println(SystemUtil.PATH_SEPARATOR);
-        System.out.println(SystemUtil.OS_NAME);
-        System.out.println(SystemUtil.JAVA_IO_TMPDIR);
-        System.out.println(SystemUtil.USER_DIR);
-        System.out.println(SystemUtil.USER_HOME);
+    @SuppressWarnings("deprecation")
+    public void testConstants() throws Exception {
+        assertThat(SystemUtil.FILE_ENCODING, is(System.getProperty("file.encoding")));
+        assertThat(SystemUtil.LINE_SEPARATOR, is(System.lineSeparator()));
+        assertThat(SystemUtil.PATH_SEPARATOR, is(System.getProperty("path.separator")));
+        assertThat(SystemUtil.OS_NAME, is(System.getProperty("os.name")));
+        assertThat(SystemUtil.JAVA_IO_TMPDIR, is(System.getProperty("java.io.tmpdir")));
+        assertThat(SystemUtil.USER_DIR, is(System.getProperty("user.dir")));
+        assertThat(SystemUtil.USER_HOME, is(System.getProperty("user.home")));
+    }
+
+    /**
+     *
+     */
+    @Test
+    public void testGetProperty() {
+        assertThat(SystemUtil.getProperty("os.name"), is(System.getProperty("os.name")));
+        assertThat(SystemUtil.getProperty(MISSING), is(nullValue()));
+        assertThat(SystemUtil.getProperty(MISSING, "default"), is("default"));
+        assertThat(SystemUtil.getProperty("os.name", "default"), is(System.getProperty("os.name")));
+    }
+
+    /**
+     *
+     */
+    @Test
+    public void testGetEnv() {
+        assertThat(SystemUtil.getEnv(MISSING), is(nullValue()));
+        assertThat(SystemUtil.getEnv(MISSING, "default"), is("default"));
+        assertThat(SystemUtil.getEnv(MISSING, null), is(nullValue()));
+        for (final Map.Entry<String, String> entry : System.getenv().entrySet()) {
+            assertThat(SystemUtil.getEnv(entry.getKey()), is(entry.getValue()));
+            assertThat(SystemUtil.getEnv(entry.getKey(), "default"), is(entry.getValue()));
+        }
+    }
+
+    /**
+     *
+     */
+    @Test
+    public void testSetTimeProvider() {
+        try {
+            SystemUtil.setTimeProvider(() -> 123L);
+            assertThat(SystemUtil.currentTimeMillis(), is(123L));
+        } finally {
+            SystemUtil.setTimeProvider(null);
+        }
+        final long before = System.currentTimeMillis();
+        final long now = SystemUtil.currentTimeMillis();
+        assertThat(before <= now && now <= System.currentTimeMillis(), is(true));
     }
 
 }

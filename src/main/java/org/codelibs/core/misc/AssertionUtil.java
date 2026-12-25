@@ -282,7 +282,8 @@ public abstract class AssertionUtil {
             throw new ClIllegalArgumentException(argName, "ECL0014", asArray(argName));
         }
         if (argValue >= arraySize) {
-            throw new ClIllegalArgumentException(argName, "ECL0015", asArray(argName, arraySize));
+            // a number would be formatted with grouping separators
+            throw new ClIllegalArgumentException(argName, "ECL0015", asArray(argName, String.valueOf(arraySize)));
         }
     }
 

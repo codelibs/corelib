@@ -26,8 +26,13 @@ import static org.codelibs.core.misc.AssertionUtil.assertArgumentNotNull;
 
 import java.sql.Timestamp;
 import java.text.DateFormat;
-import java.text.ParsePosition;
 import java.text.SimpleDateFormat;
+import java.time.DateTimeException;
+import java.time.Instant;
+import java.time.format.DateTimeFormatter;
+import java.time.format.DateTimeFormatterBuilder;
+import java.time.format.ResolverStyle;
+import java.time.temporal.ChronoField;
 import java.util.Calendar;
 import java.util.Date;
 import java.util.Iterator;
@@ -46,10 +51,18 @@ import org.codelibs.core.misc.LocaleUtil;
  * </p>
  * <p>
  * If the source object is a {@link Date}, {@link Calendar}, or {@link Timestamp}, the converted object is created using their millisecond value.
+ * An {@link java.time.Instant}, {@link java.time.OffsetDateTime} or {@link java.time.ZonedDateTime} is converted from its instant, and a
+ * {@link java.time.LocalDateTime} or {@link java.time.LocalDate} (at the start of the day) is taken to be in the system default time zone.
  * For other types, the converted object is created from the string representation of the source object.
  * </p>
  * <p>
- * If no pattern is specified, the pattern used for conversion depends on the locale as follows:
+ * A pattern given by the caller is parsed leniently: for example, {@literal 2027-02-30} with {@literal yyyy-MM-dd} becomes 2027-03-02.
+ * The locale dependent formats described below are parsed strictly, so a date or time that does not exist is rejected.
+ * The JDBC escape format is strict as well.
+ * </p>
+ * <p>
+ * If no pattern is specified, the pattern used for conversion depends on the locale as follows.
+ * The patterns come from the locale data (CLDR) of the running JDK; the examples are those of Java 21.
  * </p>
  * <table border="1">
  * <caption>Conversion Patterns</caption>
@@ -61,19 +74,33 @@ import org.codelibs.core.misc.LocaleUtil;
  * <tr>
  * <td rowspan="4">Standard formats of {@link DateFormat}</td>
  * <td>{@link DateFormat#SHORT} format</td>
- * <td>{@literal yy/MM/dd H:mm}</td>
+ * <td>{@literal y/MM/dd H:mm}</td>
  * </tr>
  * <tr>
  * <td>{@link DateFormat#MEDIUM} format</td>
- * <td>{@literal yyyy/MM/dd H:mm:ss}</td>
+ * <td>{@literal y/MM/dd H:mm:ss}</td>
  * </tr>
  * <tr>
  * <td>{@link DateFormat#LONG} format</td>
- * <td>{@literal yyyy/MM/dd H:mm:ss z}</td>
+ * <td>{@literal y年M月d日 H:mm:ss z}</td>
  * </tr>
  * <tr>
  * <td>{@link DateFormat#FULL} format</td>
- * <td>{@literal yyyy'年'M'月'd'日' H'時'mm'分'ss'秒' z}</td>
+ * <td>{@literal y年M月d日EEEE H時mm分ss秒 zzzz}</td>
+ * </tr>
+ * <tr>
+ * <td rowspan="2">Plain formats (the formats of {@link DateFormat} without delimiters)</td>
+ * <td>{@link DateFormat#SHORT} and {@link DateFormat#MEDIUM} format without delimiters</td>
+ * <td>{@literal yyMMdd HHmm}, {@literal yyMMdd HHmmss}</td>
+ * </tr>
+ * <tr>
+ * <td>The same with a four digit year, if the pattern begins with the year</td>
+ * <td>{@literal yyyyMMdd HHmm}, {@literal yyyyMMdd HHmmss}</td>
+ * </tr>
+ * <tr>
+ * <td>Other</td>
+ * <td>{@link Timestamp#valueOf(String) Jdbc escape syntax} format</td>
+ * <td>{@literal yyyy-MM-dd HH:mm:ss.f}</td>
  * </tr>
  * </table>
  *
@@ -82,6 +109,11 @@ import org.codelibs.core.misc.LocaleUtil;
  * @see TimeConversionUtil
  */
 public abstract class TimestampConversionUtil {
+
+    private static final DateTimeFormatter JDBC_ESCAPE = new DateTimeFormatterBuilder().appendPattern("uuuu-M-d H:m:s")
+            .appendFraction(ChronoField.NANO_OF_SECOND, 0, 9, true)
+            .toFormatter()
+            .withResolverStyle(ResolverStyle.STRICT);
 
     /**
      * Do not instantiate.
@@ -238,6 +270,10 @@ public abstract class TimestampConversionUtil {
         if (src instanceof Calendar) {
             return new Date(((Calendar) src).getTimeInMillis());
         }
+        final Instant instant = TemporalConversionUtil.toInstantOfJavaTime(src);
+        if (instant != null) {
+            return Date.from(instant);
+        }
         final String str = src.toString();
         if (isEmpty(str)) {
             return null;
@@ -278,7 +314,7 @@ public abstract class TimestampConversionUtil {
      *            The source object to convert.
      * @param pattern
      *            The pattern string.
-     * @return The converted {@link Date}.
+     * @return The converted {@link Calendar}.
      */
     public static Calendar toCalendar(final Object src, final String pattern) {
         return toCalendar(src, pattern, LocaleUtil.getDefault());
@@ -318,6 +354,10 @@ public abstract class TimestampConversionUtil {
         }
         if (src instanceof Date) {
             return toCalendar((Date) src, locale);
+        }
+        final Instant instant = TemporalConversionUtil.toInstantOfJavaTime(src);
+        if (instant != null) {
+            return toCalendar(Date.from(instant), locale);
         }
         final String str = src.toString();
         if (isEmpty(str)) {
@@ -403,6 +443,10 @@ public abstract class TimestampConversionUtil {
         if (src instanceof Calendar) {
             return new Timestamp(((Calendar) src).getTimeInMillis());
         }
+        final Instant instant = TemporalConversionUtil.toInstantOfJavaTime(src);
+        if (instant != null) {
+            return Timestamp.from(instant);
+        }
         final String str = src.toString();
         if (isEmpty(str)) {
             return null;
@@ -458,19 +502,7 @@ public abstract class TimestampConversionUtil {
      * @return The converted {@link Date}
      */
     protected static Date toDate(final String str, final DateFormat format) {
-        final ParsePosition pos = new ParsePosition(0);
-        final Date date = format.parse(str, pos);
-        if (date == null) {
-            return null;
-        }
-        final int index = pos.getIndex();
-        if (index == 0) {
-            return null;
-        }
-        if (index < str.length()) {
-            return null;
-        }
-        return date;
+        return DateConversionUtil.toDate(str, format);
     }
 
     /**
@@ -502,8 +534,10 @@ public abstract class TimestampConversionUtil {
      */
     protected static Timestamp toSqlTimestampJdbcEscape(final String str) {
         try {
-            return Timestamp.valueOf(str);
-        } catch (final IllegalArgumentException ex) {
+            final Timestamp timestamp = Timestamp.valueOf(str);
+            JDBC_ESCAPE.parse(str.trim()); // valueOf moves a value that is out of range instead of rejecting it
+            return timestamp;
+        } catch (final IllegalArgumentException | DateTimeException ex) {
             return null;
         }
     }
@@ -596,7 +630,9 @@ public abstract class TimestampConversionUtil {
                 throw new NoSuchElementException();
             }
             final int style = STYLES[index++];
-            return DateFormat.getDateTimeInstance(style, style, locale);
+            final DateFormat format = DateFormat.getDateTimeInstance(style, style, locale);
+            format.setLenient(false);
+            return format;
         }
 
         @Override
@@ -647,12 +683,8 @@ public abstract class TimestampConversionUtil {
             }
             final int style = STYLES[index++];
             final DateFormat format = DateFormat.getDateTimeInstance(style, style, locale);
-            if (format instanceof SimpleDateFormat) {
-                final SimpleDateFormat simpleFormat = (SimpleDateFormat) format;
-                final String pattern = toPlainPattern(simpleFormat.toPattern());
-                if (pattern.length() == src.length()) {
-                    return new SimpleDateFormat(pattern);
-                }
+            if (format instanceof final SimpleDateFormat simpleFormat) {
+                return DateConversionUtil.newPlainDateFormat(toPlainPattern(simpleFormat.toPattern()), src, locale);
             }
             return null;
         }

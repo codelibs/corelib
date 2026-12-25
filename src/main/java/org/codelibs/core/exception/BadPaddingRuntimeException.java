@@ -32,7 +32,7 @@ public class BadPaddingRuntimeException extends ClRuntimeException {
      *            the cause
      */
     public BadPaddingRuntimeException(final BadPaddingException cause) {
-        super("ECL0105", new Object[] { cause.getMessage() }, cause);
+        super("ECL0105", new Object[] { cause }, cause);
     }
 
 }

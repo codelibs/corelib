@@ -18,10 +18,9 @@ package org.codelibs.core.exception;
 import static org.codelibs.core.collection.ArrayUtil.asArray;
 
 import java.security.InvalidKeyException;
-import java.security.NoSuchAlgorithmException;
 
 /**
- * Exception that wraps {@link NoSuchAlgorithmException}.
+ * Exception that wraps {@link InvalidKeyException}.
  *
  * @author shinsuke
  */

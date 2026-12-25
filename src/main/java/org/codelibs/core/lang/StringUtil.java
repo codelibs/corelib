@@ -15,10 +15,10 @@
  */
 package org.codelibs.core.lang;
 
-import static org.codelibs.core.collection.CollectionsUtil.newArrayList;
-
-import java.lang.reflect.Method;
+import java.util.ArrayList;
+import java.util.HexFormat;
 import java.util.List;
+import java.util.Locale;
 import java.util.StringTokenizer;
 
 /**
@@ -88,40 +88,28 @@ public abstract class StringUtil {
         if (fromText.isEmpty()) {
             return text;
         }
-        final StringBuilder buf = new StringBuilder(100);
-        int pos = 0;
-        int pos2 = 0;
-        while (true) {
-            pos = text.indexOf(fromText, pos2);
-            if (pos == 0) {
-                buf.append(toText);
-                pos2 = fromText.length();
-            } else if (pos > 0) {
-                buf.append(text.substring(pos2, pos));
-                buf.append(toText);
-                pos2 = pos + fromText.length();
-            } else {
-                buf.append(text.substring(pos2));
-                break;
-            }
-        }
-        return new String(buf);
+        return text.replace(fromText, toText);
     }
 
     /**
-     * Splits the string by the specified delimiter.
+     * Splits the string at the specified delimiter characters.
+     * <p>
+     * Each character of {@code delim} is a separator on its own, and empty tokens are not returned (the rules of
+     * {@link StringTokenizer}). For example, splitting {@code "a, b c"} by {@code ", "} returns {@code [a, b, c]},
+     * and splitting {@code "a,,b"} by {@code ","} returns {@code [a, b]}.
+     * </p>
      *
      * @param str
      *            the string to split
      * @param delim
-     *            the delimiter to use for splitting
+     *            the separator characters
      * @return an array of split strings
      */
     public static String[] split(final String str, final String delim) {
         if (isEmpty(str)) {
             return EMPTY_STRINGS;
         }
-        final List<String> list = newArrayList();
+        final List<String> list = new ArrayList<>();
         final StringTokenizer st = new StringTokenizer(str, delim);
         while (st.hasMoreElements()) {
             list.add(st.nextElement().toString());
@@ -130,7 +118,11 @@ public abstract class StringUtil {
     }
 
     /**
-     * Removes whitespace from the left side of the string.
+     * Removes space characters (U+0020) from the left side of the string.
+     * <p>
+     * Other whitespace characters such as tabs and line breaks are kept. Use {@link String#stripLeading()} to remove all
+     * whitespace.
+     * </p>
      *
      * @param text
      *            The text to trim
@@ -146,7 +138,7 @@ public abstract class StringUtil {
      * @param text
      *            The text to trim
      * @param trimText
-     *            The characters to remove
+     *            The characters to remove. If {@literal null}, only the space character (U+0020) is removed.
      * @return The resulting string
      */
     public static final String ltrim(final String text, String trimText) {
@@ -166,7 +158,11 @@ public abstract class StringUtil {
     }
 
     /**
-     * Removes whitespace from the right side of the string.
+     * Removes space characters (U+0020) from the right side of the string.
+     * <p>
+     * Other whitespace characters such as tabs and line breaks are kept. Use {@link String#stripTrailing()} to remove all
+     * whitespace.
+     * </p>
      *
      * @param text
      *            The text to trim
@@ -182,7 +178,7 @@ public abstract class StringUtil {
      * @param text
      *            The text to trim
      * @param trimText
-     *            The characters to remove
+     *            The characters to remove. If {@literal null}, only the space character (U+0020) is removed.
      * @return The resulting string
      */
     public static final String rtrim(final String text, String trimText) {
@@ -306,15 +302,7 @@ public abstract class StringUtil {
      * @return {@literal true} if the string is blank
      */
     public static boolean isBlank(final String str) {
-        if (str == null || str.length() == 0) {
-            return true;
-        }
-        for (int i = 0; i < str.length(); i++) {
-            if (!Character.isWhitespace(str.charAt(i))) {
-                return false;
-            }
-        }
-        return true;
+        return str == null || str.isBlank();
     }
 
     /**
@@ -352,13 +340,14 @@ public abstract class StringUtil {
      *            the string to check
      * @param s2
      *            the substring to find
-     * @return true if the string contains the substring, false otherwise
+     * @return true if the string contains the substring, false otherwise. false if either string is {@literal null}
+     *         or the string to check is empty.
      */
     public static boolean contains(final String s1, final String s2) {
-        if (isEmpty(s1)) {
+        if (isEmpty(s1) || s2 == null) {
             return false;
         }
-        return s1.indexOf(s2) >= 0;
+        return s1.contains(s2);
     }
 
     /**
@@ -400,13 +389,7 @@ public abstract class StringUtil {
         if (target1 == null || target2 == null) {
             return false;
         }
-        final int length1 = target1.length();
-        final int length2 = target2.length();
-        if (length1 < length2) {
-            return false;
-        }
-        final String s1 = target1.substring(length1 - length2);
-        return s1.equalsIgnoreCase(target2);
+        return target1.regionMatches(true, target1.length() - target2.length(), target2, 0, target2.length());
     }
 
     /**
@@ -422,13 +405,7 @@ public abstract class StringUtil {
         if (target1 == null || target2 == null) {
             return false;
         }
-        final int length1 = target1.length();
-        final int length2 = target2.length();
-        if (length1 < length2) {
-            return false;
-        }
-        final String s1 = target1.substring(0, target2.length());
-        return s1.equalsIgnoreCase(target2);
+        return target1.regionMatches(true, 0, target2, 0, target2.length());
     }
 
     /**
@@ -468,7 +445,7 @@ public abstract class StringUtil {
         if (pos == -1) {
             return str;
         }
-        return str.substring(pos + 1, str.length());
+        return str.substring(pos + separator.length());
     }
 
     /**
@@ -482,11 +459,7 @@ public abstract class StringUtil {
         if (bytes == null) {
             return "";
         }
-        final StringBuilder sb = new StringBuilder(bytes.length * 2);
-        for (final byte b : bytes) {
-            appendHex(sb, b);
-        }
-        return new String(sb);
+        return HexFormat.of().formatHex(bytes);
     }
 
     /**
@@ -494,7 +467,7 @@ public abstract class StringUtil {
      *
      * @param i
      *            the {@literal int} value
-     * @return the hexadecimal string
+     * @return the hexadecimal string of 8 lower case digits (two digits for each byte)
      */
     public static String toHex(final int i) {
         final StringBuilder buf = new StringBuilder();
@@ -511,12 +484,14 @@ public abstract class StringUtil {
      *            the number to convert
      */
     public static void appendHex(final StringBuilder buf, final byte i) {
-        buf.append(Character.forDigit((i & 0xf0) >> 4, 16));
-        buf.append(Character.forDigit(i & 0x0f, 16));
+        HexFormat.of().toHexDigits(buf, i);
     }
 
     /**
      * Appends the hexadecimal string representation of a number to the given StringBuilder.
+     * <p>
+     * 8 lower case digits (two digits for each byte) are appended.
+     * </p>
      *
      * @param buf
      *            the StringBuilder to append to
@@ -524,10 +499,7 @@ public abstract class StringUtil {
      *            the number to convert
      */
     public static void appendHex(final StringBuilder buf, final int i) {
-        buf.append(Integer.toHexString(i >> 24 & 0xff));
-        buf.append(Integer.toHexString(i >> 16 & 0xff));
-        buf.append(Integer.toHexString(i >> 8 & 0xff));
-        buf.append(Integer.toHexString(i & 0xff));
+        buf.append(HexFormat.of().toHexDigits(i));
     }
 
     /**
@@ -548,11 +520,8 @@ public abstract class StringUtil {
         if (s == null) {
             return null;
         }
-        s = s.toLowerCase();
+        s = s.toLowerCase(Locale.ROOT);
         final String[] array = StringUtil.split(s, "_");
-        if (array.length == 1) {
-            return StringUtil.capitalize(s);
-        }
         final StringBuilder buf = new StringBuilder(40);
         for (final String element : array) {
             buf.append(StringUtil.capitalize(element));
@@ -579,7 +548,7 @@ public abstract class StringUtil {
             return null;
         }
         if (s.length() == 1) {
-            return s.toUpperCase();
+            return s.toUpperCase(Locale.ROOT);
         }
         final StringBuilder buf = new StringBuilder(40);
         int pos = 0;
@@ -588,14 +557,14 @@ public abstract class StringUtil {
                 if (buf.length() != 0) {
                     buf.append('_');
                 }
-                buf.append(s.substring(pos, i).toUpperCase());
+                buf.append(s.substring(pos, i).toUpperCase(Locale.ROOT));
                 pos = i;
             }
         }
         if (buf.length() != 0) {
             buf.append('_');
         }
-        buf.append(s.substring(pos, s.length()).toUpperCase());
+        buf.append(s.substring(pos, s.length()).toUpperCase(Locale.ROOT));
         return buf.toString();
     }
 
@@ -673,17 +642,17 @@ public abstract class StringUtil {
      * An empty CharSequence (length()=0) will return {@code true}.</p>
      *
      * <pre>
-     * StringUtils.isAsciiPrintable(null)     = false
-     * StringUtils.isAsciiPrintable("")       = true
-     * StringUtils.isAsciiPrintable(" ")      = true
-     * StringUtils.isAsciiPrintable("Ceki")   = true
-     * StringUtils.isAsciiPrintable("ab2c")   = true
-     * StringUtils.isAsciiPrintable("!ab-c~") = true
-     * StringUtils.isAsciiPrintable("\u0020") = true
-     * StringUtils.isAsciiPrintable("\u0021") = true
-     * StringUtils.isAsciiPrintable("\u007e") = true
-     * StringUtils.isAsciiPrintable("\u007f") = false
-     * StringUtils.isAsciiPrintable("Ceki G\u00fclc\u00fc") = false
+     * StringUtil.isAsciiPrintable(null)     = false
+     * StringUtil.isAsciiPrintable("")       = true
+     * StringUtil.isAsciiPrintable(" ")      = true
+     * StringUtil.isAsciiPrintable("Ceki")   = true
+     * StringUtil.isAsciiPrintable("ab2c")   = true
+     * StringUtil.isAsciiPrintable("!ab-c~") = true
+     * StringUtil.isAsciiPrintable("\u0020") = true
+     * StringUtil.isAsciiPrintable("\u0021") = true
+     * StringUtil.isAsciiPrintable("\u007e") = true
+     * StringUtil.isAsciiPrintable("\u007f") = false
+     * StringUtil.isAsciiPrintable("Ceki G\u00fclc\u00fc") = false
      * </pre>
      *
      * @param cs the CharSequence to check, may be null
@@ -723,7 +692,7 @@ public abstract class StringUtil {
      *             Use the {@link String#String(char[])} constructor directly instead.
      *             This method will be removed in a future version.
      */
-    @Deprecated
+    @Deprecated(since = "0.7.1", forRemoval = true)
     public static String newStringUnsafe(final char[] chars) {
         if (chars == null) {
             return null;

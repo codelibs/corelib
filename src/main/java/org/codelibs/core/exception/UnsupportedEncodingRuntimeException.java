@@ -32,7 +32,7 @@ public class UnsupportedEncodingRuntimeException extends ClRuntimeException {
      *            the cause
      */
     public UnsupportedEncodingRuntimeException(final UnsupportedEncodingException cause) {
-        super("ECL0105", new Object[] { cause.getMessage() }, cause);
+        super("ECL0105", new Object[] { cause }, cause);
     }
 
 }

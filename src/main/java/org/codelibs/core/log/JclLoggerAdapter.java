@@ -25,17 +25,14 @@ import org.apache.commons.logging.LogFactory;
  */
 class JclLoggerAdapter implements LoggerAdapter {
 
-    protected final String sourceClass;
-
     protected final Log logger;
 
     /**
      * Creates a new instance of JclLoggerAdapter.
      *
-     * @param name the logger name
+     * @param clazz the class used as the logger category
      */
     public JclLoggerAdapter(final Class<?> clazz) {
-        sourceClass = clazz.getName();
         logger = LogFactory.getLog(clazz);
     }
 

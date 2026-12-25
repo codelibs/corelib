@@ -15,9 +15,9 @@
  */
 package org.codelibs.core.beans.util;
 
-import static org.codelibs.core.collection.CollectionsUtil.newLinkedHashMap;
 import static org.codelibs.core.misc.AssertionUtil.assertArgumentNotNull;
 
+import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Map.Entry;
 import java.util.function.Consumer;
@@ -26,6 +26,7 @@ import org.codelibs.core.beans.BeanDesc;
 import org.codelibs.core.beans.PropertyDesc;
 import org.codelibs.core.beans.factory.BeanDescFactory;
 import org.codelibs.core.lang.ClassUtil;
+import org.codelibs.core.lang.StringUtil;
 
 /**
  * Utility for copying properties between JavaBeans or between JavaBeans and {@link Map}.
@@ -60,22 +61,19 @@ import org.codelibs.core.lang.ClassUtil;
  * </p>
  *
  * <pre>
- * import static org.codelibs.core.beans.util.CopyOptionsUtil.*;
- *
- * copyBeanToBean(srcBean, destBean, excludeNull());
+ * copyBeanToBean(srcBean, destBean, op -&gt; op.excludeNull());
  * </pre>
  * <p>
  * Multiple options can also be specified using method chaining.
  * </p>
  *
  * <pre>
- * copyBeanToBean(srcBean, destBean, excludeNull().dateConverter("date", "MM/dd"));
+ * copyBeanToBean(srcBean, destBean, op -&gt; op.excludeNull().dateConverter("MM/dd", "date"));
  * </pre>
  *
  * @author Kimura Satoshi
  * @author higa
  * @author shinsuke
- * @see CopyOptionsUtil
  * @see CopyOptions
  */
 public abstract class BeanUtil {
@@ -104,7 +102,7 @@ public abstract class BeanUtil {
      *
      * @param src The source Bean. Must not be {@literal null}.
      * @param dest The destination Bean. Must not be {@literal null}.
-     * @param option The consumer for copy options.
+     * @param option The consumer for copy options. Must not be {@literal null}.
      */
     public static void copyBeanToBean(final Object src, final Object dest, final Consumer<CopyOptions> option) {
         copyBeanToBean(src, dest, buildCopyOptions(option));
@@ -116,7 +114,7 @@ public abstract class BeanUtil {
      * @param src The source Bean. Must not be {@literal null}.
      * @param dest The destination Bean. Must not be {@literal null}.
      * @param options The copy options. Must not be {@literal null}.
-     * @see CopyOptionsUtil
+     * @see CopyOptions
      */
     protected static void copyBeanToBean(final Object src, final Object dest, final CopyOptions options) {
         assertArgumentNotNull("src", src);
@@ -131,7 +129,7 @@ public abstract class BeanUtil {
                 continue;
             }
             final String destPropertyName = options.trimPrefix(srcPropertyName);
-            if (!destBeanDesc.hasPropertyDesc(destPropertyName)) {
+            if (destPropertyName.isEmpty() || !destBeanDesc.hasPropertyDesc(destPropertyName)) {
                 continue;
             }
             final PropertyDesc destPropertyDesc = destBeanDesc.getPropertyDesc(destPropertyName);
@@ -162,7 +160,7 @@ public abstract class BeanUtil {
      *
      * @param src The source Bean. Must not be {@literal null}.
      * @param dest The destination {@literal Map}. Must not be {@literal null}.
-     * @param option The consumer for copy options.
+     * @param option The consumer for copy options. Must not be {@literal null}.
      */
     public static void copyBeanToMap(final Object src, final Map<String, Object> dest, final Consumer<CopyOptions> option) {
         copyBeanToMap(src, dest, buildCopyOptions(option));
@@ -174,7 +172,7 @@ public abstract class BeanUtil {
      * @param src The source Bean. Must not be {@literal null}.
      * @param dest The destination {@literal Map}. Must not be {@literal null}.
      * @param options The copy options. Must not be {@literal null}.
-     * @see CopyOptionsUtil
+     * @see CopyOptions
      */
     protected static void copyBeanToMap(final Object src, final Map<String, Object> dest, final CopyOptions options) {
         assertArgumentNotNull("src", src);
@@ -212,7 +210,7 @@ public abstract class BeanUtil {
      *
      * @param src The source {@literal Map}. Must not be {@literal null}.
      * @param dest The destination Bean. Must not be {@literal null}.
-     * @param option The consumer for copy options.
+     * @param option The consumer for copy options. Must not be {@literal null}.
      */
     public static void copyMapToBean(final Map<String, ? extends Object> src, final Object dest, final Consumer<CopyOptions> option) {
         copyMapToBean(src, dest, buildCopyOptions(option));
@@ -224,7 +222,7 @@ public abstract class BeanUtil {
      * @param src The source {@literal Map}. Must not be {@literal null}.
      * @param dest The destination Bean. Must not be {@literal null}.
      * @param options The copy options. Must not be {@literal null}.
-     * @see CopyOptionsUtil
+     * @see CopyOptions
      */
     protected static void copyMapToBean(final Map<String, ? extends Object> src, final Object dest, final CopyOptions options) {
         assertArgumentNotNull("src", src);
@@ -234,11 +232,11 @@ public abstract class BeanUtil {
         final BeanDesc destBeanDesc = BeanDescFactory.getBeanDesc(dest.getClass());
         for (final Entry<String, ? extends Object> entry : src.entrySet()) {
             final String srcPropertyName = entry.getKey();
-            if (!options.isTargetProperty(srcPropertyName)) {
+            if (StringUtil.isEmpty(srcPropertyName) || !options.isTargetProperty(srcPropertyName)) {
                 continue;
             }
             final String destPropertyName = options.toBeanDestPropertyName(srcPropertyName);
-            if (!destBeanDesc.hasPropertyDesc(destPropertyName)) {
+            if (destPropertyName.isEmpty() || !destBeanDesc.hasPropertyDesc(destPropertyName)) {
                 continue;
             }
             final PropertyDesc destPropertyDesc = destBeanDesc.getPropertyDesc(destPropertyName);
@@ -269,7 +267,7 @@ public abstract class BeanUtil {
      *
      * @param src The source {@literal Map}. Must not be {@literal null}.
      * @param dest The destination {@literal Map}. Must not be {@literal null}.
-     * @param option The consumer for copy options.
+     * @param option The consumer for copy options. Must not be {@literal null}.
      */
     public static void copyMapToMap(final Map<String, ? extends Object> src, final Map<String, Object> dest,
             final Consumer<CopyOptions> option) {
@@ -282,7 +280,7 @@ public abstract class BeanUtil {
      * @param src The source {@literal Map}. Must not be {@literal null}.
      * @param dest The destination {@literal Map}. Must not be {@literal null}.
      * @param options The copy options. Must not be {@literal null}.
-     * @see CopyOptionsUtil
+     * @see CopyOptions
      */
     protected static void copyMapToMap(final Map<String, ? extends Object> src, final Map<String, Object> dest, final CopyOptions options) {
         assertArgumentNotNull("src", src);
@@ -294,7 +292,8 @@ public abstract class BeanUtil {
             if (!options.isTargetProperty(srcPropertyName)) {
                 continue;
             }
-            final Object value = src.get(srcPropertyName);
+            // not src.get(), which reorders an access-ordered map while it is iterated
+            final Object value = entry.getValue();
             if (!options.isTargetValue(value)) {
                 continue;
             }
@@ -322,7 +321,7 @@ public abstract class BeanUtil {
      * @param <T> The type of the destination Bean.
      * @param src The source Bean. Must not be {@literal null}.
      * @param destClass The type of the destination Bean. Must not be {@literal null}.
-     * @param option The consumer for copy options.
+     * @param option The consumer for copy options. Must not be {@literal null}.
      * @return The newly copied Bean.
      */
     public static <T> T copyBeanToNewBean(final Object src, final Class<T> destClass, final Consumer<CopyOptions> option) {
@@ -337,7 +336,7 @@ public abstract class BeanUtil {
      * @param destClass The type of the destination Bean. Must not be {@literal null}.
      * @param options The copy options. Must not be {@literal null}.
      * @return The newly copied Bean.
-     * @see CopyOptionsUtil
+     * @see CopyOptions
      */
     protected static <T> T copyBeanToNewBean(final Object src, final Class<T> destClass, final CopyOptions options) {
         assertArgumentNotNull("src", src);
@@ -355,7 +354,7 @@ public abstract class BeanUtil {
      * @param <T> The type of the destination Bean.
      * @param src The source {@literal Map}. Must not be {@literal null}.
      * @param destClass The type of the destination Bean. Must not be {@literal null}.
-     * @return The newly copied {@literal Map}.
+     * @return The newly copied Bean.
      */
     public static <T> T copyMapToNewBean(final Map<String, ? extends Object> src, final Class<T> destClass) {
         return copyMapToNewBean(src, destClass, DEFAULT_OPTIONS);
@@ -367,8 +366,8 @@ public abstract class BeanUtil {
      * @param <T> The type of the destination Bean.
      * @param src The source {@literal Map}. Must not be {@literal null}.
      * @param destClass The type of the destination Bean. Must not be {@literal null}.
-     * @param option The consumer for copy options.
-     * @return The newly copied {@literal Map}.
+     * @param option The consumer for copy options. Must not be {@literal null}.
+     * @return The newly copied Bean.
      */
     public static <T> T copyMapToNewBean(final Map<String, ? extends Object> src, final Class<T> destClass,
             final Consumer<CopyOptions> option) {
@@ -382,8 +381,8 @@ public abstract class BeanUtil {
      * @param src The source {@literal Map}. Must not be {@literal null}.
      * @param destClass The type of the destination Bean. Must not be {@literal null}.
      * @param options The copy options. Must not be {@literal null}.
-     * @return The newly copied {@literal Map}.
-     * @see CopyOptionsUtil
+     * @return The newly copied Bean.
+     * @see CopyOptions
      */
     protected static <T> T copyMapToNewBean(final Map<String, ? extends Object> src, final Class<T> destClass, final CopyOptions options) {
         assertArgumentNotNull("src", src);
@@ -399,7 +398,7 @@ public abstract class BeanUtil {
      * Copies the source Bean to a new instance of {@literal LinkedHashMap} and returns it.
      *
      * @param src The source Bean. Must not be {@literal null}.
-     * @return The newly copied Bean.
+     * @return The newly copied {@literal Map}.
      */
     public static Map<String, Object> copyBeanToNewMap(final Object src) {
         return copyBeanToNewMap(src, DEFAULT_OPTIONS);
@@ -409,8 +408,8 @@ public abstract class BeanUtil {
      * Copies the source Bean to a new instance of {@literal LinkedHashMap} and returns it.
      *
      * @param src The source Bean. Must not be {@literal null}.
-     * @param option The consumer for copy options.
-     * @return The newly copied Bean.
+     * @param option The consumer for copy options. Must not be {@literal null}.
+     * @return The newly copied {@literal Map}.
      */
     public static Map<String, Object> copyBeanToNewMap(final Object src, final Consumer<CopyOptions> option) {
         return copyBeanToNewMap(src, buildCopyOptions(option));
@@ -421,14 +420,14 @@ public abstract class BeanUtil {
      *
      * @param src The source Bean. Must not be {@literal null}.
      * @param options The copy options. Must not be {@literal null}.
-     * @return The newly copied Bean.
-     * @see CopyOptionsUtil
+     * @return The newly copied {@literal Map}.
+     * @see CopyOptions
      */
     protected static Map<String, Object> copyBeanToNewMap(final Object src, final CopyOptions options) {
         assertArgumentNotNull("src", src);
         assertArgumentNotNull("options", options);
 
-        final Map<String, Object> dest = newLinkedHashMap();
+        final Map<String, Object> dest = new LinkedHashMap<>();
         copyBeanToMap(src, dest, options);
         return dest;
     }
@@ -451,7 +450,7 @@ public abstract class BeanUtil {
      * @param <T> The type of the destination {@literal Map}.
      * @param src The source Bean. Must not be {@literal null}.
      * @param destClass The type of the destination {@literal Map}. Must not be {@literal null}.
-     * @param option The consumer for copy options.
+     * @param option The consumer for copy options. Must not be {@literal null}.
      * @return The newly copied {@literal Map}.
      */
     public static <T extends Map<String, Object>> T copyBeanToNewMap(final Object src, final Class<? extends T> destClass,
@@ -467,7 +466,7 @@ public abstract class BeanUtil {
      * @param destClass The type of the destination {@literal Map}. Must not be {@literal null}.
      * @param options The copy options.
      * @return The newly copied {@literal Map}.
-     * @see CopyOptionsUtil
+     * @see CopyOptions
      */
     protected static <T extends Map<String, Object>> T copyBeanToNewMap(final Object src, final Class<? extends T> destClass,
             final CopyOptions options) {
@@ -494,7 +493,7 @@ public abstract class BeanUtil {
      * Copies the source {@literal Map} to a new instance of {@literal LinkedHashMap} and returns it.
      *
      * @param src The source {@literal Map}. Must not be {@literal null}.
-     * @param option The consumer for copy options.
+     * @param option The consumer for copy options. Must not be {@literal null}.
      * @return The newly copied {@literal Map}.
      */
     public static Map<String, Object> copyMapToNewMap(final Map<String, ? extends Object> src, final Consumer<CopyOptions> option) {
@@ -507,13 +506,13 @@ public abstract class BeanUtil {
      * @param src The source {@literal Map}. Must not be {@literal null}.
      * @param options The copy options. Must not be {@literal null}.
      * @return The newly copied {@literal Map}.
-     * @see CopyOptionsUtil
+     * @see CopyOptions
      */
     protected static Map<String, Object> copyMapToNewMap(final Map<String, ? extends Object> src, final CopyOptions options) {
         assertArgumentNotNull("src", src);
         assertArgumentNotNull("options", options);
 
-        final Map<String, Object> dest = newLinkedHashMap();
+        final Map<String, Object> dest = new LinkedHashMap<>();
         copyMapToMap(src, dest, options);
         return dest;
     }
@@ -537,7 +536,7 @@ public abstract class BeanUtil {
      * @param <T> The type of the destination {@literal Map}.
      * @param src The source {@literal Map}. Must not be {@literal null}.
      * @param destClass The type of the destination {@literal Map}. Must not be {@literal null}.
-     * @param option The consumer for copy options.
+     * @param option The consumer for copy options. Must not be {@literal null}.
      * @return The newly copied {@literal Map}.
      */
     public static <T extends Map<String, Object>> T copyMapToNewMap(final Map<String, ? extends Object> src,
@@ -553,7 +552,7 @@ public abstract class BeanUtil {
      * @param destClass The type of the destination {@literal Map}. Must not be {@literal null}.
      * @param options The copy options. Must not be {@literal null}.
      * @return The newly copied {@literal Map}.
-     * @see CopyOptionsUtil
+     * @see CopyOptions
      */
     protected static <T extends Map<String, Object>> T copyMapToNewMap(final Map<String, ? extends Object> src,
             final Class<? extends T> destClass, final CopyOptions options) {
@@ -570,10 +569,12 @@ public abstract class BeanUtil {
      * Builds {@link CopyOptions} from a {@link Consumer}.
      *
      * @param option
-     *            the option
+     *            the option. Must not be {@literal null}.
      * @return the copy options
      */
     protected static CopyOptions buildCopyOptions(final Consumer<CopyOptions> option) {
+        assertArgumentNotNull("option", option);
+
         final CopyOptions copyOptions = new CopyOptions();
         option.accept(copyOptions);
         return copyOptions;

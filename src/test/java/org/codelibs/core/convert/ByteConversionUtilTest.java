@@ -15,6 +15,12 @@
  */
 package org.codelibs.core.convert;
 
+import static org.junit.Assert.assertThrows;
+
+import java.math.BigDecimal;
+import java.math.BigInteger;
+import java.util.Date;
+
 import junit.framework.TestCase;
 
 /**
@@ -49,5 +55,30 @@ public class ByteConversionUtilTest extends TestCase {
      */
     public void testToByteForEmptyString() throws Exception {
         assertNull(ByteConversionUtil.toByte(""));
+    }
+
+    public void testToByteOutOfRange() throws Exception {
+        for (final Object o : new Object[] { 300, 3000000000L, -129, 128.0d, Double.NaN, BigInteger.valueOf(128),
+                new BigDecimal("1E1000000000"), new Date(1283820544000L) }) {
+            assertThrows(String.valueOf(o), NumberFormatException.class, () -> ByteConversionUtil.toByte(o));
+            assertThrows(String.valueOf(o), NumberFormatException.class, () -> ByteConversionUtil.toPrimitiveByte(o));
+        }
+    }
+
+    public void testToByteTruncatesFraction() throws Exception {
+        assertEquals(Byte.valueOf((byte) 127), ByteConversionUtil.toByte(127.9d));
+        assertEquals(Byte.valueOf((byte) -128), ByteConversionUtil.toByte(new BigDecimal("-128.5")));
+        assertEquals(Byte.valueOf((byte) 10), ByteConversionUtil.toByte(Long.valueOf(10)));
+    }
+
+    public void testToByteFromOtherTypes() throws Exception {
+        assertNull(ByteConversionUtil.toByte(null));
+        assertEquals((byte) 0, ByteConversionUtil.toPrimitiveByte(null));
+        assertEquals(Byte.valueOf((byte) 1), ByteConversionUtil.toByte(Boolean.TRUE));
+        assertEquals((byte) 0, ByteConversionUtil.toPrimitiveByte(Boolean.FALSE));
+        assertEquals(Byte.valueOf((byte) 100), ByteConversionUtil.toByte(new Date(100L)));
+        assertEquals((byte) 100, ByteConversionUtil.toPrimitiveByte(new Date(100L)));
+        assertEquals(Byte.valueOf((byte) 12), ByteConversionUtil.toByte(new StringBuilder("12")));
+        assertEquals((byte) 12, ByteConversionUtil.toPrimitiveByte(new StringBuilder("12")));
     }
 }
