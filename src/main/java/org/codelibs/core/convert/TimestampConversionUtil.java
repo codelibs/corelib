@@ -590,6 +590,9 @@ public abstract class TimestampConversionUtil {
             return null;
         }
         final Date date = TemporalConversionUtil.parseFields(str.trim(), "yyyy-MM-dd HH:mm:ss", timeZone);
+        if (date == null) { // valueOf accepts signs that the format does not
+            return null;
+        }
         return new Date(date.getTime() + timestamp.getNanos() / 1_000_000);
     }
 

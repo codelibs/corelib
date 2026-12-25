@@ -25,7 +25,6 @@ import java.text.ParsePosition;
 import org.codelibs.core.beans.Converter;
 import org.codelibs.core.exception.ParseRuntimeException;
 import org.codelibs.core.lang.StringUtil;
-import org.codelibs.core.misc.LocaleUtil;
 import org.codelibs.core.text.DecimalFormatSymbolsUtil;
 
 /**

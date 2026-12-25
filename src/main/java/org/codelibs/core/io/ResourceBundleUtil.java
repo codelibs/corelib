@@ -46,18 +46,18 @@ public abstract class ResourceBundleUtil {
      * The bundle is searched with the class loader of this library, not with the context class loader, so a bundle of an
      * application is not found if this library is in a parent class loader. Use
      * {@link #getBundle(String, Locale, ClassLoader)} in that case.
-     * The bundle is chosen for {@link Locale#getDefault()}, not for {@link LocaleUtil#getDefault()}.
+     * The bundle is chosen for {@link LocaleUtil#getDefault()}, without falling back to the JVM locale.
      * </p>
      *
      * @param name the resource bundle name (must not be {@literal null} or empty)
      * @return {@link ResourceBundle}
-     * @see ResourceBundle#getBundle(String)
+     * @see ResourceBundle#getBundle(String, Locale)
      */
     public static final ResourceBundle getBundle(final String name) {
         assertArgumentNotEmpty("name", name);
 
         try {
-            return ResourceBundle.getBundle(name);
+            return lookup(name, LocaleUtil.getDefault(), ResourceBundleUtil.class.getClassLoader());
         } catch (final MissingResourceException ignore) {
             return null;
         }
@@ -80,7 +80,7 @@ public abstract class ResourceBundleUtil {
         assertArgumentNotEmpty("name", name);
 
         try {
-            return ResourceBundle.getBundle(name, getLocale(locale));
+            return lookup(name, getLocale(locale), ResourceBundleUtil.class.getClassLoader());
         } catch (final MissingResourceException ignore) {
             return null;
         }
@@ -100,7 +100,7 @@ public abstract class ResourceBundleUtil {
         assertArgumentNotNull("classLoader", classLoader);
 
         try {
-            return ResourceBundle.getBundle(name, getLocale(locale), classLoader);
+            return lookup(name, getLocale(locale), classLoader);
         } catch (final MissingResourceException ignore) {
             return null;
         }
@@ -156,6 +156,16 @@ public abstract class ResourceBundleUtil {
 
         final ResourceBundle bundle = getBundle(name, locale);
         return convertMap(bundle);
+    }
+
+    // Without the control, a locale that has no bundle of its own gets the one of the JVM locale instead of the base bundle.
+    private static ResourceBundle lookup(final String name, final Locale locale, final ClassLoader classLoader) {
+        try {
+            return ResourceBundle.getBundle(name, locale, classLoader,
+                    ResourceBundle.Control.getNoFallbackControl(ResourceBundle.Control.FORMAT_DEFAULT));
+        } catch (final UnsupportedOperationException e) { // a control is not allowed in a named module
+            return ResourceBundle.getBundle(name, locale, classLoader);
+        }
     }
 
     /**

@@ -15,6 +15,7 @@
  */
 package org.codelibs.core.beans.util;
 
+import static org.hamcrest.CoreMatchers.instanceOf;
 import static org.hamcrest.CoreMatchers.is;
 import static org.hamcrest.CoreMatchers.not;
 import static org.hamcrest.CoreMatchers.nullValue;
@@ -293,7 +294,7 @@ public class CopyOptionsTest {
     public void testFindDefaultConverter() throws Exception {
         assertThat(new CopyOptions().findDefaultConverter(Time.class), is(CopyOptions.DEFAULT_TIME_CONVERTER));
         assertThat(new CopyOptions().findDefaultConverter(Timestamp.class), is(CopyOptions.DEFAULT_TIMESTAMP_CONVERTER));
-        assertThat(new CopyOptions().findDefaultConverter(java.util.Date.class), is(CopyOptions.DEFAULT_TIMESTAMP_CONVERTER));
+        assertThat(new CopyOptions().findDefaultConverter(java.util.Date.class), is(instanceOf(DateConverter.class)));
         assertThat(new CopyOptions().findDefaultConverter(java.sql.Date.class), is(CopyOptions.DEFAULT_DATE_CONVERTER));
         assertThat(new CopyOptions().findDefaultConverter(Integer.class), is(nullValue()));
     }

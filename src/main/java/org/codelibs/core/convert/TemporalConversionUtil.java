@@ -69,7 +69,8 @@ import org.codelibs.core.misc.TimeZoneUtil;
  * <p>
  * Converting from an absolute point on the time line (a {@link Date}, {@link Calendar}, {@link Instant}, {@link OffsetDateTime},
  * {@link ZonedDateTime}, or epoch milliseconds) to a zone-dependent type requires a {@link ZoneId}. The overloads that do not take a
- * {@link ZoneId} use {@link ZoneId#systemDefault()}. The zone is not used when the source is a {@link String}, because ISO-8601 strings
+ * {@link ZoneId} use the default time zone of {@link TimeZoneUtil}, which is UTC unless changed, except for a {@code java.sql} value,
+ * for which they use the JVM default time zone. The zone is not used when the source is a {@link String}, because ISO-8601 strings
  * already carry their own zone or offset information (or none at all).
  * </p>
  *

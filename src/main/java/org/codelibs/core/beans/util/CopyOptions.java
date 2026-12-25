@@ -21,6 +21,7 @@ import static org.codelibs.core.misc.AssertionUtil.assertArgumentNotEmpty;
 import static org.codelibs.core.misc.AssertionUtil.assertArgumentNotNull;
 
 import java.sql.Time;
+import java.sql.Timestamp;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -55,7 +56,7 @@ public class CopyOptions {
     /**
      * Default converter for dates.
      */
-    protected static final Converter DEFAULT_DATE_CONVERTER = new DateConverter(DateConversionUtil.getMediumPattern());
+    protected static final Converter DEFAULT_DATE_CONVERTER = new SqlDateConverter(DateConversionUtil.getMediumPattern());
 
     /**
      * Default converter for time.
@@ -67,6 +68,9 @@ public class CopyOptions {
      */
     protected static final Converter DEFAULT_TIMESTAMP_CONVERTER =
             new DefaultTimestampConverter(TimestampConversionUtil.getMediumPattern());
+
+    // the default for java.util.Date, which unlike a java.sql value is read in the time zone of the library
+    private static final Converter DEFAULT_UTIL_DATE_CONVERTER = new DefaultUtilDateConverter(TimestampConversionUtil.getMediumPattern());
 
     /**
      * Array of property names to include in the operation.
@@ -287,7 +291,7 @@ public class CopyOptions {
     public CopyOptions dateConverter(final String pattern, final CharSequence... propertyNames) {
         assertArgumentNotEmpty("pattern", pattern);
 
-        return converter(new DateConverter(pattern), propertyNames);
+        return converter(new TargetTypeDateConverter(pattern), propertyNames);
     }
 
     /**
@@ -507,7 +511,9 @@ public class CopyOptions {
         }
         try {
             if (value.getClass() == String.class) {
-                final Object converted = converter.getAsObject((String) value);
+                final Object converted = converter instanceof final TargetTypeDateConverter dateConverter
+                        ? dateConverter.getAsObject((String) value, destPropertyClass)
+                        : converter.getAsObject((String) value);
                 // a String property keeps its value instead of taking the toString() of a converted date or number
                 if (destPropertyClass == String.class && converted != null && !(converted instanceof String)) {
                     return value;
@@ -550,8 +556,11 @@ public class CopyOptions {
         if (clazz == Time.class) {
             return DEFAULT_TIME_CONVERTER;
         }
-        if (java.util.Date.class.isAssignableFrom(clazz)) {
+        if (Timestamp.class.isAssignableFrom(clazz)) {
             return DEFAULT_TIMESTAMP_CONVERTER;
+        }
+        if (java.util.Date.class.isAssignableFrom(clazz)) {
+            return DEFAULT_UTIL_DATE_CONVERTER;
         }
         return null;
     }
@@ -568,7 +577,7 @@ public class CopyOptions {
             try {
                 return TimeConversionUtil.toSqlTime(value, pattern);
             } catch (final ParseRuntimeException e) {
-                return super.getAsObject(value); // a date without a time of day
+                return DateConversionUtil.toSqlDate(value, pattern); // a date without a time of day
             }
         }
 
@@ -586,8 +595,48 @@ public class CopyOptions {
             try {
                 return TimestampConversionUtil.toSqlTimestamp(value, pattern);
             } catch (final ParseRuntimeException e) {
+                return DateConversionUtil.toSqlDate(value, pattern); // a date without a time of day
+            }
+        }
+
+    }
+
+    /** The default converter for {@link java.util.Date}, which also accepts the formats of a date and time */
+    private static final class DefaultUtilDateConverter extends DateConverter {
+
+        private DefaultUtilDateConverter(final String pattern) {
+            super(pattern);
+        }
+
+        @Override
+        public Object getAsObject(final String value) {
+            try {
+                return TimestampConversionUtil.toDate(value, pattern);
+            } catch (final ParseRuntimeException e) {
                 return super.getAsObject(value); // a date without a time of day
             }
+        }
+
+    }
+
+    /** The converter of {@code dateConverter}, which reads a value for a java.sql property as that type is read */
+    private static final class TargetTypeDateConverter extends DateConverter {
+
+        private TargetTypeDateConverter(final String pattern) {
+            super(pattern);
+        }
+
+        private Object getAsObject(final String value, final Class<?> targetClass) {
+            if (targetClass == java.sql.Date.class) {
+                return new SqlDateConverter(pattern).getAsObject(value);
+            }
+            if (targetClass == Time.class) {
+                return new DefaultTimeConverter(pattern).getAsObject(value);
+            }
+            if (targetClass == Timestamp.class) {
+                return new DefaultTimestampConverter(pattern).getAsObject(value);
+            }
+            return getAsObject(value);
         }
 
     }

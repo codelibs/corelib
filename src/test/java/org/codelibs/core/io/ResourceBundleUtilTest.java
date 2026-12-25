@@ -23,6 +23,7 @@ import static org.junit.Assert.assertThrows;
 
 import java.util.Collections;
 import java.util.Enumeration;
+import java.util.Locale;
 import java.util.Map;
 import java.util.ResourceBundle;
 import java.util.function.Supplier;
@@ -34,6 +35,24 @@ import org.junit.Test;
  *
  */
 public class ResourceBundleUtilTest {
+
+    /**
+     * A locale without a bundle of its own gets the base bundle, not the one of the JVM locale.
+     */
+    @Test
+    public void testGetBundle_noFallbackToTheJvmLocale() {
+        final Locale original = Locale.getDefault();
+        try {
+            Locale.setDefault(Locale.JAPAN);
+            ResourceBundle.clearCache();
+            assertThat(ResourceBundleUtil.getBundle("MSGMessages").getLocale(), is(Locale.ROOT));
+            assertThat(ResourceBundleUtil.getBundle("MSGMessages", Locale.ENGLISH).getLocale(), is(Locale.ROOT));
+            assertThat(ResourceBundleUtil.getBundle("MSGMessages", Locale.JAPANESE).getLocale(), is(Locale.JAPANESE));
+        } finally {
+            Locale.setDefault(original);
+            ResourceBundle.clearCache();
+        }
+    }
 
     /**
      * @throws Exception
