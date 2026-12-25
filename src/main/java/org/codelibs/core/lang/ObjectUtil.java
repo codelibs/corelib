@@ -15,6 +15,8 @@
  */
 package org.codelibs.core.lang;
 
+import java.util.Objects;
+
 /**
  * Utility class for object operations.
  *
@@ -34,15 +36,11 @@ public abstract class ObjectUtil {
      * @param object1 the first object
      * @param object2 the second object
      * @return true if equal or both null, false otherwise
+     * @deprecated Use {@link Objects#equals(Object, Object)}.
      */
+    @Deprecated(since = "0.8.0", forRemoval = false)
     public static boolean equals(final Object object1, final Object object2) {
-        if (object1 == object2) {
-            return true;
-        }
-        if (object1 == null || object2 == null) {
-            return false;
-        }
-        return object1.equals(object2);
+        return Objects.equals(object1, object2);
     }
 
     /**
@@ -50,9 +48,11 @@ public abstract class ObjectUtil {
      *
      * @param obj the object
      * @return the hash code or 0
+     * @deprecated Use {@link Objects#hashCode(Object)}.
      */
+    @Deprecated(since = "0.8.0", forRemoval = false)
     public static int hashCode(final Object obj) {
-        return obj == null ? 0 : obj.hashCode();
+        return Objects.hashCode(obj);
     }
 
     /**
@@ -95,7 +95,7 @@ public abstract class ObjectUtil {
      * @return true if not equal, false otherwise
      */
     public static boolean notEquals(final Object o1, final Object o2) {
-        return !equals(o1, o2);
+        return !Objects.equals(o1, o2);
     }
 
 }

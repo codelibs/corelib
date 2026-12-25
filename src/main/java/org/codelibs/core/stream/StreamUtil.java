@@ -43,6 +43,8 @@ public abstract class StreamUtil {
      * @return A {@link StreamOf} instance containing the provided values, or an empty stream if {@code values} is {@code null}.
      */
     @SafeVarargs
+    // the array is only read, so passing it to Arrays.stream is safe
+    @SuppressWarnings("varargs")
     public static <T> StreamOf<T> stream(final T... values) {
         return new StreamOf<>(() -> values != null ? Arrays.stream(values) : Collections.<T> emptyList().stream());
     }

@@ -89,7 +89,8 @@ public class Tokenizer {
      * @param str
      *            The string. Must not be {@literal null}.
      * @param ctype
-     *            The array of character types. Must not be {@literal null} or empty.
+     *            The array of character types. Must not be {@literal null} or empty. Characters beyond the array, and
+     *            characters from 256 on, are word characters.
      */
     public Tokenizer(final String str, final byte[] ctype) {
         assertArgumentNotNull("str", str);
@@ -109,6 +110,7 @@ public class Tokenizer {
         wordChars(ctype2, 'a', 'z');
         wordChars(ctype2, 'A', 'Z');
         wordChars(ctype2, '0', '9');
+        wordChars(ctype2, 0xC0, 0xFF);
         wordChar(ctype2, '@');
         wordChar(ctype2, '|');
         wordChar(ctype2, '_');
@@ -240,7 +242,8 @@ public class Tokenizer {
         if (colno == 0) {
             return "";
         }
-        return str.substring(0, colno - 1);
+        // at the end of the string, no character has been read ahead
+        return str.substring(0, peekc < 0 ? colno : colno - 1);
     }
 
     private int read() {
@@ -248,6 +251,10 @@ public class Tokenizer {
             return -1;
         }
         return str.charAt(colno++);
+    }
+
+    private byte typeOf(final int c) {
+        return c < 256 && c < ctype.length ? ctype[c] : CT_ALPHA;
     }
 
     private void initVal() {
@@ -270,7 +277,7 @@ public class Tokenizer {
     }
 
     private boolean processWhitespace() {
-        peekct = peekc < 256 ? ctype[peekc] : CT_ALPHA;
+        peekct = typeOf(peekc);
         while ((peekct & CT_WHITESPACE) != 0) {
             if (peekc == '\r') {
                 peekc = read();
@@ -284,7 +291,7 @@ public class Tokenizer {
                 ttype = TT_EOF;
                 return true;
             }
-            peekct = peekc < 256 ? ctype[peekc] : CT_ALPHA;
+            peekct = typeOf(peekc);
         }
         return false;
     }
@@ -300,7 +307,7 @@ public class Tokenizer {
                 }
                 buf[i++] = (char) peekc;
                 peekc = read();
-                peekct = peekc < 0 ? CT_WHITESPACE : peekc < 256 ? ctype[peekc] : CT_ALPHA;
+                peekct = peekc < 0 ? CT_WHITESPACE : typeOf(peekc);
             } while ((peekct & CT_ALPHA) != 0);
             sval = String.copyValueOf(buf, 0, i);
             ttype = TT_WORD;
@@ -346,7 +353,7 @@ public class Tokenizer {
         if (peekct == 0) {
             ttype = peekc;
             peekc = read();
-            peekct = peekc < 0 ? CT_WHITESPACE : peekc < 256 ? ctype[peekc] : CT_ALPHA;
+            peekct = peekc < 0 ? CT_WHITESPACE : typeOf(peekc);
             return true;
         }
         return false;

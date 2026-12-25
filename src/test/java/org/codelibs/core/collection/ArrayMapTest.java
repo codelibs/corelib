@@ -18,10 +18,14 @@ package org.codelibs.core.collection;
 import static org.hamcrest.CoreMatchers.equalTo;
 import static org.hamcrest.CoreMatchers.is;
 import static org.hamcrest.CoreMatchers.not;
-import static org.hamcrest.CoreMatchers.notNullValue;
 import static org.hamcrest.CoreMatchers.nullValue;
-import static org.junit.Assert.assertThat;
+import static org.hamcrest.CoreMatchers.sameInstance;
+import static org.hamcrest.MatcherAssert.assertThat;
+import static org.junit.Assert.assertArrayEquals;
+import static org.junit.Assert.assertSame;
+import static org.junit.Assert.assertThrows;
 
+import java.util.AbstractMap.SimpleEntry;
 import java.util.HashMap;
 import java.util.Iterator;
 import java.util.Map;
@@ -32,21 +36,13 @@ import org.codelibs.core.exception.ClIndexOutOfBoundsException;
 import org.codelibs.core.io.SerializeUtil;
 import org.junit.After;
 import org.junit.Before;
-import org.junit.Rule;
 import org.junit.Test;
-import org.junit.rules.ExpectedException;
 
 /**
  * @author higa
  *
  */
 public class ArrayMapTest {
-
-    /**
-     * @see org.junit.rules.ExpectedException
-     */
-    @Rule
-    public ExpectedException exception = ExpectedException.none();
 
     ArrayMap<String, String> map;
 
@@ -150,7 +146,9 @@ public class ArrayMapTest {
         assertThat(map.remove("1"), is("test"));
         assertThat(map.size(), is(2));
         assertThat(map.remove("dummy"), is(nullValue()));
-        assertThat(map.remove(0), is(nullValue()));
+        assertThat(map.removeAt(0), is(nullValue()));
+        assertThat(map.size(), is(1));
+        assertThat(map.containsKey(null), is(false));
     }
 
     /**
@@ -258,11 +256,29 @@ public class ArrayMapTest {
     }
 
     /**
+     * The cached entry set view belongs to the original and must not be shared with the clone.
+     *
+     * @throws Exception
+     */
+    @Test
+    public void testCloneDoesNotShareViews() throws Exception {
+        assertThat(map.entrySet().size(), is(3));
+        assertThat(map.keySet().size(), is(3));
+        @SuppressWarnings("unchecked")
+        final ArrayMap<String, String> copy = (ArrayMap<String, String>) map.clone();
+        copy.put("3", "test3");
+        assertThat(copy.entrySet().size(), is(4));
+        assertThat(copy.keySet().contains("3"), is(true));
+        assertThat(map.entrySet().size(), is(3));
+        assertThat(map.keySet().contains("3"), is(false));
+    }
+
+    /**
      * @throws Exception
      */
     @Test
     public void testToString() throws Exception {
-        assertThat(map.toString(), is(notNullValue()));
+        assertThat(map.toString(), is("{null=null, 1=test, 2=test2}"));
     }
 
     /**
@@ -286,16 +302,14 @@ public class ArrayMapTest {
     }
 
     /**
-     * Test method for {@link org.seasar.util.collection.ArrayIterator#remove()}
-     * .
+     * Test method for the {@code remove()} of the iterator before {@code next()}.
      */
     @Test
     public void testArrayIteratorRemoveException() {
-        exception.expect(ClIllegalStateException.class);
-        exception.expectMessage(is("last == -1"));
-        ArrayMap<String, String> m = new ArrayMap<String, String>();
-        Iterator<Map.Entry<String, String>> i = m.entrySet().iterator();
-        i.remove();
+        final ArrayMap<String, String> m = new ArrayMap<String, String>();
+        final Iterator<Map.Entry<String, String>> i = m.entrySet().iterator();
+        final ClIllegalStateException e = assertThrows(ClIllegalStateException.class, () -> i.remove());
+        assertThat(e.getMessage(), is("last == -1"));
     }
 
     /**
@@ -303,12 +317,53 @@ public class ArrayMapTest {
      */
     @Test
     public void testArrayMapIteratorNextException() {
-        exception.expect(NoSuchElementException.class);
-        exception.expectMessage(is("current=1"));
-        ArrayMap<String, String> m = new ArrayMap<String, String>(1);
-        Iterator<Map.Entry<String, String>> i = m.entrySet().iterator();
+        final ArrayMap<String, String> m = new ArrayMap<String, String>();
+        final Iterator<Map.Entry<String, String>> i = m.entrySet().iterator();
+        final NoSuchElementException e = assertThrows(NoSuchElementException.class, () -> i.next());
+        assertThat(e.getMessage(), is("current=0"));
+        assertThat(i.hasNext(), is(false));
+    }
+
+    /**
+     *
+     */
+    @Test
+    public void testIteratorExhausted() {
+        final Iterator<String> i = map.keySet().iterator();
         i.next();
         i.next();
+        i.next();
+        final NoSuchElementException e = assertThrows(NoSuchElementException.class, () -> i.next());
+        assertThat(e.getMessage(), is("current=3"));
+        assertThat(i.hasNext(), is(false));
+    }
+
+    /**
+     * An iterator at the end stays at the end when the map shrinks.
+     */
+    @Test
+    public void testIteratorAtEndAfterRemoval() {
+        final Iterator<Map.Entry<String, String>> i = map.entrySet().iterator();
+        i.next();
+        i.next();
+        i.next();
+        map.remove("1");
+        assertThat(i.hasNext(), is(false));
+        assertThrows(NoSuchElementException.class, () -> i.next());
+    }
+
+    /**
+     *
+     */
+    @Test
+    public void testIteratorRemove() {
+        final Iterator<String> i = map.keySet().iterator();
+        i.next();
+        assertThat(i.next(), is("1"));
+        i.remove();
+        assertThat(i.next(), is("2"));
+        assertThat(i.hasNext(), is(false));
+        assertThat(map.toString(), is("{null=null, 2=test2}"));
     }
 
     /**
@@ -316,10 +371,144 @@ public class ArrayMapTest {
      */
     @Test
     public void testArrayMapGetEntryException() {
-        exception.expect(ClIndexOutOfBoundsException.class);
-        exception.expectMessage(is("Index:1, Size:0"));
-        ArrayMap<String, String> m = new ArrayMap<String, String>(1);
-        m.getEntryAt(1);
+        final ArrayMap<String, String> m = new ArrayMap<String, String>(1);
+        final ClIndexOutOfBoundsException e = assertThrows(ClIndexOutOfBoundsException.class, () -> m.getEntryAt(1));
+        assertThat(e.getMessage(), is("Index:1, Size:0"));
+    }
+
+    /**
+     *
+     */
+    @Test
+    public void testIndexAccess() {
+        assertThat(map.getKeyAt(1), is("1"));
+        assertThat(map.getAt(2), is("test2"));
+        assertThat(map.getEntryAt(2).getKey(), is("2"));
+        map.setAt(1, "changed");
+        assertThat(map.get("1"), is("changed"));
+        assertThrows(ClIndexOutOfBoundsException.class, () -> map.getEntryAt(-1));
+        assertThrows(ClIndexOutOfBoundsException.class, () -> map.getKeyAt(-1));
+        assertThrows(ClIndexOutOfBoundsException.class, () -> map.getAt(3));
+        assertThrows(ClIndexOutOfBoundsException.class, () -> map.setAt(-1, "x"));
+    }
+
+    /**
+     *
+     */
+    @Test
+    public void testRemoveAt() {
+        assertThat(map.removeAt(1), is("test"));
+        assertThat(map.size(), is(2));
+        assertThat(map.containsKey("1"), is(false));
+        assertThat(map.getKeyAt(1), is("2"));
+    }
+
+    /**
+     * An invalid index is rejected and leaves the map untouched.
+     */
+    @Test
+    public void testRemoveAtOutOfBounds() {
+        for (final int index : new int[] { -1, 3, 5 }) {
+            final ClIndexOutOfBoundsException e = assertThrows(ClIndexOutOfBoundsException.class, () -> map.removeAt(index));
+            assertThat(e.getMessage(), is("Index:" + index + ", Size:3"));
+        }
+        assertThat(map.size(), is(3));
+        assertThat(map.indexOf("test2"), is(2));
+        map.put("3", "test3");
+        assertThat(map.toString(), is("{null=null, 1=test, 2=test2, 3=test3}"));
+        final ArrayMap<String, String> empty = new ArrayMap<String, String>();
+        assertThrows(ClIndexOutOfBoundsException.class, () -> empty.removeAt(0));
+        assertThat(empty.size(), is(0));
+    }
+
+    /**
+     *
+     */
+    @Test
+    public void testToArray() {
+        assertArrayEquals(new Object[] { null, "test", "test2" }, map.toArray());
+    }
+
+    /**
+     *
+     */
+    @Test
+    public void testToArrayWithPrototype() {
+        final String[] larger = { "a", "b", "c", "d", "e" };
+        assertThat(map.toArray(larger), is(sameInstance(larger)));
+        assertArrayEquals(new String[] { null, "test", "test2", null, "e" }, larger);
+
+        final String[] equal = new String[3];
+        assertSame(equal, map.toArray(equal));
+        assertArrayEquals(new String[] { null, "test", "test2" }, equal);
+
+        assertArrayEquals(new String[] { null, "test", "test2" }, map.toArray(new String[0]));
+    }
+
+    /**
+     *
+     */
+    @Test
+    public void testEntrySetContains() {
+        assertThat(map.entrySet().contains(new SimpleEntry<>("1", "test")), is(true));
+        assertThat(map.entrySet().contains(new SimpleEntry<>(null, null)), is(true));
+        assertThat(map.entrySet().contains(map.getEntryAt(2)), is(true));
+        assertThat(map.entrySet().contains(new SimpleEntry<>("1", "other")), is(false));
+        assertThat(map.entrySet().contains(new SimpleEntry<>("9", null)), is(false));
+        assertThat(map.entrySet().contains("1"), is(false));
+        assertThat(map.entrySet().contains(null), is(false));
+    }
+
+    /**
+     *
+     */
+    @Test
+    public void testEntrySetRemove() {
+        assertThat(map.entrySet().remove(new SimpleEntry<>("1", "other")), is(false));
+        assertThat(map.size(), is(3));
+        assertThat(map.entrySet().remove(new SimpleEntry<>("1", "test")), is(true));
+        assertThat(map.containsKey("1"), is(false));
+        // removing a mapping whose value is null is reported as a change
+        assertThat(map.entrySet().remove(new SimpleEntry<>(null, null)), is(true));
+        assertThat(map.toString(), is("{2=test2}"));
+    }
+
+    /**
+     * {@link Map#equals(Object)} and {@link Map#hashCode()} hold between an {@link ArrayMap} and any other map.
+     */
+    @Test
+    public void testEqualsAndHashCodeFollowMapContract() {
+        final Map<String, String> hashMap = new HashMap<String, String>();
+        hashMap.put(null, null);
+        hashMap.put("1", "test");
+        hashMap.put("2", "test2");
+        assertThat(map.equals(hashMap), is(true));
+        assertThat(hashMap.equals(map), is(true));
+        assertThat(map.hashCode(), is(hashMap.hashCode()));
+
+        final ArrayMap<String, String> reordered = new ArrayMap<String, String>();
+        reordered.put("2", "test2");
+        reordered.put("1", "test");
+        reordered.put(null, null);
+        assertThat(map.equals(reordered), is(true));
+        assertThat(map.hashCode(), is(reordered.hashCode()));
+
+        reordered.put("1", "other");
+        assertThat(map.equals(reordered), is(false));
+    }
+
+    /**
+     *
+     */
+    @Test
+    public void testEntryEqualsAndHashCode() {
+        final Map.Entry<String, String> entry = map.getEntryAt(1);
+        final Map.Entry<String, String> other = new SimpleEntry<>("1", "test");
+        assertThat(entry.equals(other), is(true));
+        assertThat(other.equals(entry), is(true));
+        assertThat(entry.hashCode(), is(other.hashCode()));
+        assertThat(entry.equals(new SimpleEntry<>("1", "other")), is(false));
+        assertThat(entry.equals("1"), is(false));
     }
 
     /**
@@ -333,60 +522,6 @@ public class ArrayMapTest {
         assertThat(copy.getAt(1), is("test"));
         assertThat(copy.getAt(2), is("test2"));
         assertThat(map.equals(copy), is(true));
-    }
-
-    /**
-     * @throws Exception
-     */
-    @Test
-    public void testPerformance() throws Exception {
-        int num = 100000;
-        Map<String, Object> hmap = new HashMap<String, Object>();
-        Map<String, Object> amap = new ArrayMap<String, Object>();
-
-        long start = System.currentTimeMillis();
-        for (int i = 0; i < num; i++) {
-            hmap.put(String.valueOf(i), null);
-        }
-        System.out.println("HashMap.put:" + (System.currentTimeMillis() - start));
-
-        start = System.currentTimeMillis();
-        for (int i = 0; i < num; i++) {
-            amap.put(String.valueOf(i), null);
-        }
-        System.out.println("ArrayMap.put:" + (System.currentTimeMillis() - start));
-
-        start = System.currentTimeMillis();
-        for (int i = 0; i < num; i++) {
-            hmap.get(String.valueOf(i));
-        }
-        System.out.println("HashMap.get:" + (System.currentTimeMillis() - start));
-
-        start = System.currentTimeMillis();
-        for (int i = 0; i < num; i++) {
-            amap.get(String.valueOf(i));
-        }
-        System.out.println("ArrayMap.get:" + (System.currentTimeMillis() - start));
-
-        start = System.currentTimeMillis();
-        for (Iterator<Map.Entry<String, Object>> i = hmap.entrySet().iterator(); i.hasNext();) {
-            i.next();
-        }
-        System.out.println("HashMap iteration:" + (System.currentTimeMillis() - start));
-
-        start = System.currentTimeMillis();
-        for (Iterator<Map.Entry<String, Object>> i = amap.entrySet().iterator(); i.hasNext();) {
-            i.next();
-        }
-        System.out.println("ArrayMap iteration:" + (System.currentTimeMillis() - start));
-
-        start = System.currentTimeMillis();
-        SerializeUtil.serialize(hmap);
-        System.out.println("HashMap serialize:" + (System.currentTimeMillis() - start));
-
-        start = System.currentTimeMillis();
-        SerializeUtil.serialize(amap);
-        System.out.println("ArrayMap serialize:" + (System.currentTimeMillis() - start));
     }
 
     private static class MyKey {

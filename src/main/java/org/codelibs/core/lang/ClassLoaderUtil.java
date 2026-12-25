@@ -24,7 +24,6 @@ import java.net.URL;
 import java.util.Enumeration;
 import java.util.Iterator;
 
-import org.codelibs.core.collection.EnumerationIterator;
 import org.codelibs.core.exception.ClIllegalStateException;
 import org.codelibs.core.exception.ClassNotFoundRuntimeException;
 import org.codelibs.core.exception.IORuntimeException;
@@ -114,7 +113,8 @@ public abstract class ClassLoaderUtil {
     }
 
     /**
-     * Searches for all resources with the specified name from the context class loader.
+     * Searches for all resources with the specified name from the context class loader. If the thread has no context
+     * class loader, the class loader of this library is used.
      *
      * @param name
      *            The resource name. Must not be {@literal null} or an empty string.
@@ -125,7 +125,7 @@ public abstract class ClassLoaderUtil {
     public static Iterator<URL> getResources(final String name) {
         assertArgumentNotEmpty("name", name);
 
-        return getResources(Thread.currentThread().getContextClassLoader(), name);
+        return getResources(getClassLoader(ClassLoaderUtil.class), name);
     }
 
     /**
@@ -153,7 +153,7 @@ public abstract class ClassLoaderUtil {
      *            The class loader. Must not be {@literal null}.
      * @param name
      *            The resource name. Must not be {@literal null} or an empty string.
-     * @return An enumeration of URL objects for the resources. If no resources are found, the enumeration will be empty.
+     * @return An iterator of URL objects for the resources. If no resources are found, the iterator will be empty.
      *         Resources that the class loader does not have access to will not be included.
      * @see java.lang.ClassLoader#getResources(String)
      */
@@ -163,7 +163,7 @@ public abstract class ClassLoaderUtil {
 
         try {
             final Enumeration<URL> e = loader.getResources(name);
-            return new EnumerationIterator<>(e);
+            return e.asIterator();
         } catch (final IOException e) {
             throw new IORuntimeException(e);
         }
@@ -188,7 +188,7 @@ public abstract class ClassLoaderUtil {
         try {
             return loader.loadClass(className);
         } catch (final ClassNotFoundException e) {
-            throw new ClassNotFoundRuntimeException(e);
+            throw new ClassNotFoundRuntimeException(className, e);
         }
     }
 

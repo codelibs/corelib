@@ -17,7 +17,9 @@ package org.codelibs.core.beans.converter;
 
 import static org.hamcrest.CoreMatchers.is;
 import static org.hamcrest.CoreMatchers.not;
-import static org.junit.Assert.assertThat;
+import static org.hamcrest.MatcherAssert.assertThat;
+
+import java.util.Locale;
 
 import org.junit.Test;
 
@@ -33,7 +35,7 @@ public class TimestampConverterTest {
     public void testGetAsObjectAndGetAsString() throws Exception {
         final TimestampConverter converter = new TimestampConverter("yyyy/MM/dd HH:mm:ss");
         final java.sql.Timestamp result = (java.sql.Timestamp) converter.getAsObject("2008/12/31 12:34:56");
-        System.out.println(result);
+        assertThat(result, is(java.sql.Timestamp.valueOf("2008-12-31 12:34:56")));
         assertThat(converter.getAsString(result), is("2008/12/31 12:34:56"));
     }
 
@@ -45,6 +47,22 @@ public class TimestampConverterTest {
         final TimestampConverter converter = new TimestampConverter("yyyy/MM/dd");
         assertThat(converter.isTarget(java.sql.Timestamp.class), is(true));
         assertThat(converter.isTarget(java.util.Date.class), is(not(true)));
+    }
+
+    /**
+     * A pattern with text fields must be formatted with the locale that is used to parse it.
+     */
+    @Test
+    public void testRoundTripOnOtherJvmLocale() {
+        final Locale jvmLocale = Locale.getDefault();
+        try {
+            Locale.setDefault(Locale.JAPAN);
+            final TimestampConverter converter = new TimestampConverter("d MMM yyyy h:mm:ss a");
+            final java.sql.Timestamp value = java.sql.Timestamp.valueOf("2020-01-02 12:04:05");
+            assertThat(converter.getAsObject(converter.getAsString(value)), is((Object) value));
+        } finally {
+            Locale.setDefault(jvmLocale);
+        }
     }
 
 }

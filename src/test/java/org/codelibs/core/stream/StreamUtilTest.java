@@ -15,7 +15,9 @@
  */
 package org.codelibs.core.stream;
 
+import java.util.Arrays;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 
 import junit.framework.TestCase;
@@ -45,6 +47,21 @@ public class StreamUtilTest extends TestCase {
         map.put("key1", "value1");
         map.put("key2", "value2");
         StreamUtil.stream(map).of(s -> s.forEach(m -> assertEquals(map.get(m.getKey()), m.getValue())));
+    }
+
+    public void test_ofNullArrayAndNullMap() {
+        assertEquals(0, (int) StreamUtil.stream((String[]) null).get(s -> s.toArray().length));
+        assertEquals(0, (int) StreamUtil.stream((Map<String, String>) null).get(s -> s.toArray().length));
+    }
+
+    public void test_split() {
+        assertEquals(Arrays.asList("a", "b"), split("a,b"));
+        assertEquals(List.of(), split(null));
+        assertEquals(List.of(""), split(""));
+    }
+
+    private static List<String> split(String value) {
+        return StreamUtil.split(value, ",").get(s -> s.toList());
     }
 
 }

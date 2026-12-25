@@ -13,36 +13,33 @@
  * either express or implied. See the License for the specific language
  * governing permissions and limitations under the License.
  */
-package org.codelibs.core.beans.util;
+package org.codelibs.core.lang.fixture;
+
+import java.lang.annotation.Annotation;
+import java.lang.annotation.Retention;
+import java.lang.annotation.RetentionPolicy;
 
 /**
- * @author higa
+ * Holds an annotation whose type is not visible outside this package.
  */
-public class MyBean3 {
+public class PackagePrivateAnnotationFixture {
 
     /**
-     *
+     * @return an annotation of a package private annotation type
      */
-    public String abc_value = "abc";
+    public static Annotation annotation() {
+        return Annotated.class.getAnnotation(Secret.class);
+    }
 
-    /**
-     *
-     */
-    public String xyz_value = "xyz";
+    @Retention(RetentionPolicy.RUNTIME)
+    @interface Secret {
 
-    /**
-     *
-     */
-    public String other = "other";
+        String a() default "x";
 
-    /**
-     *
-     */
-    public String abc_exclude = "exclude";
+        int n() default 1;
+    }
 
-    /**
-     *
-     */
-    public String ab = "ab";
-
+    @Secret
+    static class Annotated {
+    }
 }

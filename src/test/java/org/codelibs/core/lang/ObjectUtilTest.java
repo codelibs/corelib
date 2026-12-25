@@ -17,8 +17,8 @@ package org.codelibs.core.lang;
 
 import static org.hamcrest.CoreMatchers.is;
 import static org.hamcrest.CoreMatchers.nullValue;
+import static org.hamcrest.MatcherAssert.assertThat;
 import static org.junit.Assert.assertSame;
-import static org.junit.Assert.assertThat;
 
 import org.junit.Test;
 
@@ -34,6 +34,7 @@ public class ObjectUtilTest {
      * .
      */
     @Test
+    @SuppressWarnings("deprecation")
     public void testEqualsObjectObject() {
         assertThat(ObjectUtil.equals(null, null), is(true));
         assertThat(ObjectUtil.equals(null, ""), is(false));
@@ -60,6 +61,27 @@ public class ObjectUtilTest {
         assertThat(ObjectUtil.defaultValue(null, 1), is(1));
         assertThat(ObjectUtil.defaultValue(Boolean.TRUE, true), is(Boolean.TRUE));
         assertThat(ObjectUtil.defaultValue(null, null), is(nullValue()));
+    }
+
+    /**
+     * Test method for {@link org.codelibs.core.lang.ObjectUtil#hashCode(Object)}.
+     */
+    @Test
+    @SuppressWarnings("deprecation")
+    public void testHashCodeObject() {
+        assertThat(ObjectUtil.hashCode(null), is(0));
+        assertThat(ObjectUtil.hashCode("abc"), is("abc".hashCode()));
+    }
+
+    /**
+     * Test method for {@link org.codelibs.core.lang.ObjectUtil#notEquals(Object, Object)}.
+     */
+    @Test
+    public void testNotEquals() {
+        assertThat(ObjectUtil.notEquals(null, null), is(false));
+        assertThat(ObjectUtil.notEquals(null, ""), is(true));
+        assertThat(ObjectUtil.notEquals("", null), is(true));
+        assertThat(ObjectUtil.notEquals("a", "a"), is(false));
     }
 
     class Hoge {

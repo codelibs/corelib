@@ -28,10 +28,19 @@ import java.util.AbstractSet;
 import java.util.Iterator;
 import java.util.Map;
 import java.util.NoSuchElementException;
+import java.util.Objects;
 import java.util.Set;
 
 /**
  * A {@link Map} that combines the characteristics of an array.
+ * <p>
+ * Iteration follows the insertion order and the entries can also be accessed by their index.
+ * Equality and hash code follow the {@link Map} contract, so the order of the entries does not affect them.
+ * </p>
+ * <p>
+ * This class is not thread-safe, and its iterators are not fail-fast: apart from the {@code remove} method of the
+ * iterator itself, the map must not be modified while it is iterated.
+ * </p>
  *
  * @author higa
  * @param <K> the type of keys
@@ -48,7 +57,7 @@ public class ArrayMap<K, V> extends AbstractMap<K, V> implements Map<K, V>, Clon
     /** The default value of the load factor */
     public static final float LOAD_FACTOR = 0.75f;
 
-    /** Load factor */
+    /** Number of entries at which the tables are enlarged */
     protected transient int threshold;
 
     /** Entry as a map */
@@ -80,8 +89,8 @@ public class ArrayMap<K, V> extends AbstractMap<K, V> implements Map<K, V>, Clon
         if (initialCapacity <= 0) {
             initialCapacity = INITIAL_CAPACITY;
         }
-        mapTable = new Entry[initialCapacity];
-        listTable = new Entry[initialCapacity];
+        mapTable = (Entry<K, V>[]) new Entry<?, ?>[initialCapacity];
+        listTable = (Entry<K, V>[]) new Entry<?, ?>[initialCapacity];
         threshold = (int) (initialCapacity * LOAD_FACTOR);
     }
 
@@ -91,6 +100,7 @@ public class ArrayMap<K, V> extends AbstractMap<K, V> implements Map<K, V>, Clon
      * @param map
      *            the map whose mappings are to be placed in this map
      */
+    @SuppressWarnings("this-escape")
     public ArrayMap(final Map<? extends K, ? extends V> map) {
         this((int) (map.size() / LOAD_FACTOR) + 1);
         putAll(map);
@@ -207,7 +217,7 @@ public class ArrayMap<K, V> extends AbstractMap<K, V> implements Map<K, V>, Clon
      * @return the {@link java.util.Map.Entry} at the specified index
      */
     public Map.Entry<K, V> getEntryAt(final int index) {
-        assertIndex(index < size, "Index:" + index + ", Size:" + size);
+        assertIndex(0 <= index && index < size, "Index:" + index + ", Size:" + size);
         return listTable[index];
     }
 
@@ -271,6 +281,7 @@ public class ArrayMap<K, V> extends AbstractMap<K, V> implements Map<K, V>, Clon
      * @return the value of the entry at the specified index
      */
     public V removeAt(final int index) {
+        assertIndex(0 <= index && index < size, "Index:" + index + ", Size:" + size);
         final Entry<K, V> e = removeList(index);
         final V value = e.value;
         removeMap(e.key);
@@ -319,7 +330,7 @@ public class ArrayMap<K, V> extends AbstractMap<K, V> implements Map<K, V>, Clon
     public V[] toArray(final V[] proto) {
         @SuppressWarnings("unchecked")
         final V[] array = proto.length >= size ? proto : (V[]) Array.newInstance(proto.getClass().getComponentType(), size);
-        for (int i = 0; i < array.length; i++) {
+        for (int i = 0; i < size; i++) {
             array[i] = getAt(i);
         }
         if (array.length > size) {
@@ -328,34 +339,26 @@ public class ArrayMap<K, V> extends AbstractMap<K, V> implements Map<K, V>, Clon
         return array;
     }
 
+    /**
+     * Compares this map with the specified object for equality as defined by {@link Map#equals(Object)}.
+     *
+     * @param o
+     *            the object to compare with
+     * @return {@literal true} if the object is a {@link Map} with the same mappings, in any order
+     */
     @Override
     public boolean equals(final Object o) {
-        if (o == null) {
-            return false;
-        }
-        if (!(o instanceof ArrayMap)) {
-            return false;
-        }
-        @SuppressWarnings("unchecked")
-        final ArrayMap<K, V> e = (ArrayMap<K, V>) o;
-        if (size != e.size) {
-            return false;
-        }
-        for (int i = 0; i < size; i++) {
-            if (!listTable[i].equals(e.listTable[i])) {
-                return false;
-            }
-        }
-        return true;
+        return super.equals(o);
     }
 
+    /**
+     * Returns the hash code of this map as defined by {@link Map#hashCode()}.
+     *
+     * @return the hash code of this map
+     */
     @Override
     public int hashCode() {
-        int h = 0;
-        for (int i = 0; i < size; i++) {
-            h += listTable[i].hashCode();
-        }
-        return h;
+        return super.hashCode();
     }
 
     @SuppressWarnings("unchecked")
@@ -370,26 +373,17 @@ public class ArrayMap<K, V> extends AbstractMap<K, V> implements Map<K, V>, Clon
 
                 @Override
                 public boolean contains(final Object o) {
-                    if (!(o instanceof Entry)) {
-                        return false;
-                    }
-                    final Entry<K, V> entry = (Entry<K, V>) o;
-                    final int index = (entry.hashCode & 0x7FFFFFFF) % mapTable.length;
-                    for (Entry<K, V> e = mapTable[index]; e != null; e = e.next) {
-                        if (e.equals(entry)) {
-                            return true;
-                        }
-                    }
-                    return false;
+                    return o instanceof final Map.Entry<?, ?> e && ArrayMap.this.containsKey(e.getKey())
+                            && Objects.equals(ArrayMap.this.get(e.getKey()), e.getValue());
                 }
 
                 @Override
                 public boolean remove(final Object o) {
-                    if (!(o instanceof Entry)) {
+                    if (!contains(o)) {
                         return false;
                     }
-                    final Entry<K, V> entry = (Entry<K, V>) o;
-                    return ArrayMap.this.remove(entry.key) != null;
+                    ArrayMap.this.remove(((Map.Entry<?, ?>) o).getKey());
+                    return true;
                 }
 
                 @Override
@@ -420,8 +414,8 @@ public class ArrayMap<K, V> extends AbstractMap<K, V> implements Map<K, V>, Clon
     @Override
     public void readExternal(final ObjectInput in) throws IOException, ClassNotFoundException {
         final int num = in.readInt();
-        mapTable = new Entry[num];
-        listTable = new Entry[num];
+        mapTable = (Entry<K, V>[]) new Entry<?, ?>[num];
+        listTable = (Entry<K, V>[]) new Entry<?, ?>[num];
         threshold = (int) (num * LOAD_FACTOR);
         final int size = in.readInt();
         for (int i = 0; i < size; i++) {
@@ -431,12 +425,29 @@ public class ArrayMap<K, V> extends AbstractMap<K, V> implements Map<K, V>, Clon
         }
     }
 
+    /**
+     * Returns a copy of this map that has the same class as this map. The keys and values themselves are not cloned.
+     *
+     * @return the copy of this map
+     */
+    @SuppressWarnings("unchecked")
     @Override
     public Object clone() {
-        final ArrayMap<K, V> copy = new ArrayMap<>(mapTable.length);
+        final ArrayMap<K, V> copy;
+        try {
+            copy = (ArrayMap<K, V>) super.clone();
+        } catch (final CloneNotSupportedException e) {
+            throw new AssertionError(e);
+        }
+        copy.mapTable = (Entry<K, V>[]) new Entry<?, ?>[mapTable.length];
+        copy.listTable = (Entry<K, V>[]) new Entry<?, ?>[listTable.length];
+        copy.entrySet = null;
         for (int i = 0; i < size; i++) {
             final Entry<K, V> entry = listTable[i];
-            copy.put(entry.key, entry.value);
+            final int index = (entry.hashCode & 0x7FFFFFFF) % copy.mapTable.length;
+            final Entry<K, V> newEntry = new Entry<>(entry.hashCode, entry.key, entry.value, copy.mapTable[index]);
+            copy.mapTable[index] = newEntry;
+            copy.listTable[i] = newEntry;
         }
         return copy;
     }
@@ -521,9 +532,9 @@ public class ArrayMap<K, V> extends AbstractMap<K, V> implements Map<K, V>, Clon
             final Entry<K, V>[] oldTable = listTable;
             final int newCapacity = oldTable.length * 2 + 1;
             @SuppressWarnings("unchecked")
-            final Entry<K, V>[] newMapTable = new Entry[newCapacity];
+            final Entry<K, V>[] newMapTable = (Entry<K, V>[]) new Entry<?, ?>[newCapacity];
             @SuppressWarnings("unchecked")
-            final Entry<K, V>[] newListTable = new Entry[newCapacity];
+            final Entry<K, V>[] newListTable = (Entry<K, V>[]) new Entry<?, ?>[newCapacity];
             threshold = (int) (newCapacity * LOAD_FACTOR);
             System.arraycopy(oldTable, 0, newListTable, 0, size);
             for (int i = 0; i < size; i++) {
@@ -573,18 +584,16 @@ public class ArrayMap<K, V> extends AbstractMap<K, V> implements Map<K, V>, Clon
 
         @Override
         public boolean hasNext() {
-            return current != size;
+            return current < size;
         }
 
         @Override
         public Entry<K, V> next() {
-            try {
-                final Entry<K, V> n = listTable[current];
-                last = current++;
-                return n;
-            } catch (final IndexOutOfBoundsException e) {
+            if (current >= size) {
                 throw new NoSuchElementException("current=" + current);
             }
+            last = current++;
+            return listTable[last];
         }
 
         @Override
@@ -678,17 +687,12 @@ public class ArrayMap<K, V> extends AbstractMap<K, V> implements Map<K, V>, Clon
             if (this == o) {
                 return true;
             }
-            if (!(o instanceof Entry)) {
-                return false;
-            }
-            @SuppressWarnings("unchecked")
-            final Entry<K, V> e = (Entry<K, V>) o;
-            return (key != null ? key.equals(e.key) : e.key == null) && (value != null ? value.equals(e.value) : e.value == null);
+            return o instanceof final Map.Entry<?, ?> e && Objects.equals(key, e.getKey()) && Objects.equals(value, e.getValue());
         }
 
         @Override
         public int hashCode() {
-            return hashCode;
+            return Objects.hashCode(key) ^ Objects.hashCode(value);
         }
 
         @Override

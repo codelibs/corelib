@@ -16,10 +16,14 @@
 package org.codelibs.core.zip;
 
 import java.io.File;
+import java.io.FileOutputStream;
 import java.io.IOException;
 import java.net.URL;
 import java.net.URLConnection;
 import java.net.URLStreamHandler;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipFile;
+import java.util.zip.ZipOutputStream;
 
 import junit.framework.TestCase;
 
@@ -31,6 +35,7 @@ public class ZipFileUtilTest extends TestCase {
     /**
      * @throws Exception
      */
+    @SuppressWarnings("deprecation") // only this constructor takes a handler together with an unencoded spec
     public void testToJarFilePath() throws Exception {
         final URL url = new URL(null, "zip:/Program Files/foo.zip!/", new URLStreamHandler() {
             @Override
@@ -45,6 +50,38 @@ public class ZipFileUtilTest extends TestCase {
         });
         final String root = new File("/").getCanonicalPath();
         assertEquals(root + "Program Files" + File.separator + "foo.zip", ZipFileUtil.toZipFilePath(url));
+    }
+
+    /**
+     * @throws Exception
+     */
+    public void testToZipFile_FileUrl() throws Exception {
+        final File zip = File.createTempFile("zipfileutil+", ".zip");
+        try {
+            try (ZipOutputStream out = new ZipOutputStream(new FileOutputStream(zip))) {
+                out.putNextEntry(new ZipEntry("a.txt"));
+                out.closeEntry();
+            }
+            final URL url = zip.toURI().toURL();
+            assertEquals(zip.getCanonicalPath(), ZipFileUtil.toZipFilePath(url));
+            try (ZipFile zipFile = ZipFileUtil.toZipFile(url)) {
+                assertNotNull(zipFile.getEntry("a.txt"));
+            }
+        } finally {
+            zip.delete();
+        }
+    }
+
+    /**
+     * @throws Exception
+     */
+    public void testToZipFilePath_FileUrlWithExclamationMark() throws Exception {
+        final File zip = File.createTempFile("a!b", ".zip");
+        try {
+            assertEquals(zip.getCanonicalPath(), ZipFileUtil.toZipFilePath(zip.toURI().toURL()));
+        } finally {
+            zip.delete();
+        }
     }
 
 }

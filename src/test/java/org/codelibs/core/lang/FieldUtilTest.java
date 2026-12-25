@@ -16,10 +16,12 @@
 package org.codelibs.core.lang;
 
 import static org.codelibs.core.TestUtil.sameClass;
+import static org.hamcrest.CoreMatchers.containsString;
 import static org.hamcrest.CoreMatchers.is;
 import static org.hamcrest.CoreMatchers.nullValue;
+import static org.hamcrest.MatcherAssert.assertThat;
 import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertThat;
+import static org.junit.Assert.assertThrows;
 
 import java.lang.reflect.Field;
 import java.util.Collection;
@@ -120,6 +122,7 @@ public class FieldUtilTest {
     /**
      * @throws Exception
      */
+    @Test
     public void testGetElementTypeOfCollection() throws Exception {
         assertEquals(String.class, FieldUtil.getElementTypeOfCollection(Baz.class.getField("collectionOfString")));
     }
@@ -127,10 +130,27 @@ public class FieldUtilTest {
     /**
      * @throws Exception
      */
+    @Test
     public void testGetKeyTypeOfMap() throws Exception {
         final Field f = ClassUtil.getField(Baz.class, "map");
         assertThat(FieldUtil.getKeyTypeOfMap(f), is(sameClass(String.class)));
         assertThat(FieldUtil.getValueTypeOfMap(f), is(sameClass(Integer.class)));
+    }
+
+    /**
+     * The message shows the value as it is, not as MessageFormat formats a number.
+     *
+     * @throws Exception
+     */
+    @Test
+    public void testSet_messageShowsNumberAsIs() throws Exception {
+        final Field stringField = getClass().getField("stringField");
+        ClIllegalArgumentException e =
+                assertThrows(ClIllegalArgumentException.class, () -> FieldUtil.set(stringField, this, Double.valueOf(0.0001)));
+        assertThat(e.getMessage(), containsString("value(1.0E-4)"));
+
+        e = assertThrows(ClIllegalArgumentException.class, () -> FieldUtil.set(stringField, this, Long.valueOf(1234567L)));
+        assertThat(e.getMessage(), containsString("value(1234567)"));
     }
 
     /**

@@ -23,9 +23,10 @@ import java.util.Map;
  * {@link HashMap} with an upper limit on the number of entries. When a new entry is added, the oldest entry is discarded using LRU if the limit is exceeded.
  * <p>
  * <strong>Thread-Safety:</strong> This class is <strong>NOT thread-safe</strong>.
- * It extends {@link LinkedHashMap} without synchronization. If multiple threads access
- * an instance concurrently, and at least one thread modifies the map structurally,
- * it must be synchronized externally.
+ * It extends {@link LinkedHashMap} without synchronization. Entries are kept in access order, so
+ * {@code get()} and {@code getOrDefault()} also modify the map. Every access from several threads,
+ * including reads, must be synchronized externally, and {@code get()} must not be called while
+ * iterating over the map.
  * </p>
  * <p>
  * For thread-safe usage, wrap with {@link java.util.Collections#synchronizedMap(Map)}:

@@ -15,6 +15,12 @@
  */
 package org.codelibs.core.convert;
 
+import static org.junit.Assert.assertThrows;
+
+import java.math.BigDecimal;
+import java.math.BigInteger;
+import java.util.Date;
+
 import junit.framework.TestCase;
 
 /**
@@ -28,5 +34,24 @@ public class BigIntegerConversionUtilTest extends TestCase {
      */
     public void testToBigIntegerForEmptyString() throws Exception {
         assertNull(BigIntegerConversionUtil.toBigInteger(""));
+    }
+
+    public void testToBigInteger() throws Exception {
+        final BigInteger big = new BigInteger("123456789012345678901234567890");
+        assertNull(BigIntegerConversionUtil.toBigInteger(null));
+        assertSame(big, BigIntegerConversionUtil.toBigInteger(big));
+        assertEquals(BigInteger.TEN, BigIntegerConversionUtil.toBigInteger(Integer.valueOf(10)));
+        assertEquals(BigInteger.valueOf(1000), BigIntegerConversionUtil.toBigInteger("1,000"));
+        assertEquals(BigInteger.ONE, BigIntegerConversionUtil.toBigInteger(Boolean.TRUE));
+        assertEquals(BigInteger.valueOf(1000), BigIntegerConversionUtil.toBigInteger(new Date(1000L)));
+    }
+
+    public void testToBigIntegerBeyondLongRange() throws Exception {
+        final BigInteger big = new BigInteger("123456789012345678901234567890");
+        assertEquals(big, BigIntegerConversionUtil.toBigInteger("123456789012345678901234567890"));
+        assertEquals(big, BigIntegerConversionUtil.toBigInteger(new BigDecimal("123456789012345678901234567890.9")));
+        assertEquals(new BigInteger("1000000000000000000000000000000"), BigIntegerConversionUtil.toBigInteger(1e30));
+        assertEquals(BigInteger.valueOf(-1), BigIntegerConversionUtil.toBigInteger(-1.9f));
+        assertThrows(NumberFormatException.class, () -> BigIntegerConversionUtil.toBigInteger(Double.NaN));
     }
 }

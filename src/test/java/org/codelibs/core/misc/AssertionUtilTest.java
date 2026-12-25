@@ -16,18 +16,27 @@
 package org.codelibs.core.misc;
 
 import static org.codelibs.core.misc.AssertionUtil.assertArgument;
+import static org.codelibs.core.misc.AssertionUtil.assertArgumentArrayIndex;
+import static org.codelibs.core.misc.AssertionUtil.assertArgumentNotEmpty;
 import static org.codelibs.core.misc.AssertionUtil.assertArgumentNotNull;
 import static org.codelibs.core.misc.AssertionUtil.assertIndex;
 import static org.codelibs.core.misc.AssertionUtil.assertState;
-import static org.hamcrest.CoreMatchers.is;
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertThrows;
+import static org.junit.Assert.assertTrue;
+
+import java.util.Collections;
+import java.util.List;
+import java.util.Map;
 
 import org.codelibs.core.exception.ClIllegalArgumentException;
 import org.codelibs.core.exception.ClIllegalStateException;
 import org.codelibs.core.exception.ClIndexOutOfBoundsException;
+import org.codelibs.core.exception.EmptyArgumentException;
 import org.codelibs.core.exception.NullArgumentException;
-import org.junit.Rule;
 import org.junit.Test;
-import org.junit.rules.ExpectedException;
+import org.junit.function.ThrowingRunnable;
 
 /**
  * @author wyukawa
@@ -36,21 +45,15 @@ import org.junit.rules.ExpectedException;
 public class AssertionUtilTest {
 
     /**
-     * @see org.junit.rules.ExpectedException
-     */
-    @Rule
-    public ExpectedException exception = ExpectedException.none();
-
-    /**
      * Test method for
      * {@link org.codelibs.core.misc.AssertionUtil#assertArgumentNotNull(java.lang.String, java.lang.Object)}
      * .
      */
     @Test
     public void testAssertArgumentNotNull() {
-        exception.expect(NullArgumentException.class);
-        exception.expectMessage(is("[ECL0008]argument[hoge] is null."));
-        assertArgumentNotNull("hoge", null);
+        final NullArgumentException e = assertThrows(NullArgumentException.class, () -> assertArgumentNotNull("hoge", null));
+        assertEquals("[ECL0008]argument[hoge] is null.", e.getMessage());
+        assertArgumentNotNull("hoge", "");
     }
 
     /**
@@ -60,9 +63,10 @@ public class AssertionUtilTest {
      */
     @Test
     public void testAssertArgument() {
-        exception.expect(ClIllegalArgumentException.class);
-        exception.expectMessage(is("[ECL0009]argument[hoge] is illegal. because hogeだからです。."));
-        assertArgument("hoge", false, "hogeだからです。");
+        final ClIllegalArgumentException e =
+                assertThrows(ClIllegalArgumentException.class, () -> assertArgument("hoge", false, "hogeだからです。"));
+        assertEquals("[ECL0009]argument[hoge] is illegal. because hogeだからです。.", e.getMessage());
+        assertArgument("hoge", true, "hogeだからです。");
     }
 
     /**
@@ -71,9 +75,9 @@ public class AssertionUtilTest {
      */
     @Test
     public void testAssertState() {
-        exception.expect(ClIllegalStateException.class);
-        exception.expectMessage(is("hogeだからです。"));
-        assertState(false, "hogeだからです。");
+        final ClIllegalStateException e = assertThrows(ClIllegalStateException.class, () -> assertState(false, "hogeだからです。"));
+        assertEquals("hogeだからです。", e.getMessage());
+        assertState(true, "hogeだからです。");
     }
 
     /**
@@ -82,9 +86,98 @@ public class AssertionUtilTest {
      */
     @Test
     public void testAssertIndex() {
-        exception.expect(ClIndexOutOfBoundsException.class);
-        exception.expectMessage(is("hogeだからです。"));
-        assertIndex(false, "hogeだからです。");
+        final ClIndexOutOfBoundsException e = assertThrows(ClIndexOutOfBoundsException.class, () -> assertIndex(false, "hogeだからです。"));
+        assertEquals("hogeだからです。", e.getMessage());
+        assertIndex(true, "hogeだからです。");
+    }
+
+    /**
+     * Test method for the string overloads of {@code assertArgumentNotEmpty}.
+     */
+    @Test
+    public void testAssertArgumentNotEmpty_string() {
+        assertEmpty("ECL0010", () -> assertArgumentNotEmpty("hoge", (String) null));
+        assertEmpty("ECL0010", () -> assertArgumentNotEmpty("hoge", ""));
+        assertEmpty("ECL0010", () -> assertArgumentNotEmpty("hoge", (CharSequence) null));
+        assertEmpty("ECL0010", () -> assertArgumentNotEmpty("hoge", new StringBuilder()));
+        assertArgumentNotEmpty("hoge", "a");
+        assertArgumentNotEmpty("hoge", new StringBuilder("a"));
+    }
+
+    /**
+     * Test method for the array overloads of {@code assertArgumentNotEmpty}.
+     */
+    @Test
+    public void testAssertArgumentNotEmpty_array() {
+        assertEmpty("ECL0011", () -> assertArgumentNotEmpty("hoge", (Object[]) null));
+        assertEmpty("ECL0011", () -> assertArgumentNotEmpty("hoge", new Object[0]));
+        assertEmpty("ECL0011", () -> assertArgumentNotEmpty("hoge", (boolean[]) null));
+        assertEmpty("ECL0011", () -> assertArgumentNotEmpty("hoge", new boolean[0]));
+        assertEmpty("ECL0011", () -> assertArgumentNotEmpty("hoge", (byte[]) null));
+        assertEmpty("ECL0011", () -> assertArgumentNotEmpty("hoge", new byte[0]));
+        assertEmpty("ECL0011", () -> assertArgumentNotEmpty("hoge", (short[]) null));
+        assertEmpty("ECL0011", () -> assertArgumentNotEmpty("hoge", new short[0]));
+        assertEmpty("ECL0011", () -> assertArgumentNotEmpty("hoge", (int[]) null));
+        assertEmpty("ECL0011", () -> assertArgumentNotEmpty("hoge", new int[0]));
+        assertEmpty("ECL0011", () -> assertArgumentNotEmpty("hoge", (long[]) null));
+        assertEmpty("ECL0011", () -> assertArgumentNotEmpty("hoge", new long[0]));
+        assertEmpty("ECL0011", () -> assertArgumentNotEmpty("hoge", (float[]) null));
+        assertEmpty("ECL0011", () -> assertArgumentNotEmpty("hoge", new float[0]));
+        assertEmpty("ECL0011", () -> assertArgumentNotEmpty("hoge", (double[]) null));
+        assertEmpty("ECL0011", () -> assertArgumentNotEmpty("hoge", new double[0]));
+        assertEmpty("ECL0011", () -> assertArgumentNotEmpty("hoge", (char[]) null));
+        assertEmpty("ECL0011", () -> assertArgumentNotEmpty("hoge", new char[0]));
+
+        assertArgumentNotEmpty("hoge", new Object[1]);
+        assertArgumentNotEmpty("hoge", new boolean[1]);
+        assertArgumentNotEmpty("hoge", new byte[1]);
+        assertArgumentNotEmpty("hoge", new short[1]);
+        assertArgumentNotEmpty("hoge", new int[1]);
+        assertArgumentNotEmpty("hoge", new long[1]);
+        assertArgumentNotEmpty("hoge", new float[1]);
+        assertArgumentNotEmpty("hoge", new double[1]);
+        assertArgumentNotEmpty("hoge", new char[1]);
+    }
+
+    /**
+     * Test method for the collection and map overloads of {@code assertArgumentNotEmpty}.
+     */
+    @Test
+    public void testAssertArgumentNotEmpty_collectionAndMap() {
+        assertEmpty("ECL0012", () -> assertArgumentNotEmpty("hoge", (List<?>) null));
+        assertEmpty("ECL0012", () -> assertArgumentNotEmpty("hoge", Collections.emptyList()));
+        assertEmpty("ECL0013", () -> assertArgumentNotEmpty("hoge", (Map<?, ?>) null));
+        assertEmpty("ECL0013", () -> assertArgumentNotEmpty("hoge", Collections.emptyMap()));
+        assertArgumentNotEmpty("hoge", List.of("a"));
+        assertArgumentNotEmpty("hoge", Map.of("a", "b"));
+    }
+
+    /**
+     * Test method for
+     * {@link org.codelibs.core.misc.AssertionUtil#assertArgumentArrayIndex(String, int, int)} .
+     */
+    @Test
+    public void testAssertArgumentArrayIndex() {
+        assertArgumentArrayIndex("hoge", 0, 3);
+        assertArgumentArrayIndex("hoge", 2, 3);
+
+        final ClIllegalArgumentException negative =
+                assertThrows(ClIllegalArgumentException.class, () -> assertArgumentArrayIndex("hoge", -1, 3));
+        assertTrue(negative.getMessage(), negative.getMessage().startsWith("[ECL0014]argument[hoge]"));
+        assertTrue(negative.getMessage(), negative.getMessage().contains("negative"));
+        assertFalse(negative.getMessage(), negative.getMessage().contains("is null"));
+
+        // the size is shown as it is, without grouping separators
+        final ClIllegalArgumentException tooLarge =
+                assertThrows(ClIllegalArgumentException.class, () -> assertArgumentArrayIndex("hoge", 1234567, 1234567));
+        assertTrue(tooLarge.getMessage(), tooLarge.getMessage().startsWith("[ECL0015]argument[hoge]"));
+        assertTrue(tooLarge.getMessage(), tooLarge.getMessage().contains("[1234567]"));
+        assertFalse(tooLarge.getMessage(), tooLarge.getMessage().contains("is null"));
+    }
+
+    private static void assertEmpty(final String code, final ThrowingRunnable runnable) {
+        final EmptyArgumentException e = assertThrows(EmptyArgumentException.class, runnable);
+        assertTrue(e.getMessage(), e.getMessage().startsWith("[" + code + "]argument[hoge] is null or empty"));
     }
 
 }

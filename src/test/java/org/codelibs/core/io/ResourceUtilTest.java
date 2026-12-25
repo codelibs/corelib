@@ -16,9 +16,17 @@
 package org.codelibs.core.io;
 
 import java.io.File;
+import java.io.FileOutputStream;
 import java.io.IOException;
+import java.io.InputStream;
 import java.net.URL;
 import java.net.URLClassLoader;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
+import java.util.jar.JarEntry;
+import java.util.jar.JarOutputStream;
 
 import junit.framework.TestCase;
 
@@ -74,8 +82,9 @@ public class ResourceUtilTest extends TestCase {
         final File junitJar = ResourceUtil.getBuildDir(TestCase.class);
         assertTrue(junitJar.exists());
         final URL url = junitJar.toURI().toURL();
-        final URLClassLoader loader = new URLClassLoader(new URL[] { url });
-        loader.loadClass(TestCase.class.getName());
+        try (URLClassLoader loader = new URLClassLoader(new URL[] { url }, null)) {
+            assertNotNull(loader.findResource("junit/framework/TestCase.class"));
+        }
     }
 
     /**
@@ -92,6 +101,10 @@ public class ResourceUtilTest extends TestCase {
     public void testGetExtension() throws Exception {
         assertEquals("1", "xml", ResourceUtil.getExtension("aaa/bbb.xml"));
         assertEquals("2", null, ResourceUtil.getExtension("aaa"));
+        assertEquals("3", null, ResourceUtil.getExtension("conf.d/hosts"));
+        assertEquals("4", null, ResourceUtil.getExtension("conf.d\\hosts"));
+        assertEquals("5", "bak", ResourceUtil.getExtension("conf.d/hosts.bak"));
+        assertEquals("6", "hidden", ResourceUtil.getExtension(".hidden"));
     }
 
     /**
@@ -100,6 +113,9 @@ public class ResourceUtilTest extends TestCase {
     public void testRemoteExtension() throws Exception {
         assertEquals("1", "aaa/bbb", ResourceUtil.removeExtension("aaa/bbb.xml"));
         assertEquals("2", "aaa/bbb", ResourceUtil.removeExtension("aaa/bbb"));
+        assertEquals("3", "conf.d/hosts", ResourceUtil.removeExtension("conf.d/hosts"));
+        assertEquals("4", "conf.d\\hosts", ResourceUtil.removeExtension("conf.d\\hosts"));
+        assertEquals("5", "conf.d/hosts", ResourceUtil.removeExtension("conf.d/hosts.bak"));
     }
 
     /**
@@ -118,6 +134,54 @@ public class ResourceUtilTest extends TestCase {
         assertEquals(getRoot() + "Program File", ResourceUtil.getFileName(url));
         url = ResourceUtil.getResource("java/lang/String.class");
         assertNull(ResourceUtil.getFile(url));
+    }
+
+    /**
+     * @throws Exception
+     */
+    public void testGetResourceNoException_NullPath() throws Exception {
+        assertNull(ResourceUtil.getResourceNoException(null, null, getClass().getClassLoader()));
+    }
+
+    /**
+     * Reading a resource must not leave its Jar file in the JDK cache, or a replaced Jar is not seen.
+     *
+     * @throws Exception
+     */
+    public void testGetResourceAsStreamNoException_ReplacedJar() throws Exception {
+        final Path dir = Files.createTempDirectory("resourceutil");
+        final Path jar = dir.resolve("r.jar");
+        try {
+            writeJar(jar, "v1");
+            assertEquals("v1", readFromJar(jar));
+            final Path next = dir.resolve("next.jar");
+            writeJar(next, "v2");
+            Files.move(next, jar, StandardCopyOption.REPLACE_EXISTING);
+            assertEquals("v2", readFromJar(jar));
+        } finally {
+            Files.deleteIfExists(jar);
+            Files.deleteIfExists(dir);
+        }
+    }
+
+    private static void writeJar(final Path jar, final String content) throws IOException {
+        try (JarOutputStream out = new JarOutputStream(new FileOutputStream(jar.toFile()))) {
+            out.putNextEntry(new JarEntry("r.txt"));
+            out.write(content.getBytes(StandardCharsets.UTF_8));
+            out.closeEntry();
+        }
+    }
+
+    private static String readFromJar(final Path jar) throws IOException {
+        final ClassLoader original = Thread.currentThread().getContextClassLoader();
+        try (URLClassLoader loader = new URLClassLoader(new URL[] { jar.toUri().toURL() }, null)) {
+            Thread.currentThread().setContextClassLoader(loader);
+            try (InputStream in = ResourceUtil.getResourceAsStreamNoException("r.txt")) {
+                return new String(in.readAllBytes(), StandardCharsets.UTF_8);
+            }
+        } finally {
+            Thread.currentThread().setContextClassLoader(original);
+        }
     }
 
     private String getRoot() throws IOException {

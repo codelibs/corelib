@@ -28,7 +28,7 @@ import org.codelibs.core.exception.IORuntimeException;
 /**
  * Utility for {@link Channel}.
  *
- * Author: koichik
+ * @author koichik
  */
 public abstract class ChannelUtil {
 
@@ -77,12 +77,15 @@ public abstract class ChannelUtil {
 
     /**
      * Reads the contents of the file channel into a byte buffer.
+     * <p>
+     * This is a single read: it may read fewer bytes than {@code buffer.remaining()}.
+     * </p>
      *
      * @param channel
      *            The file channel. Must not be {@literal null}.
      * @param buffer
      *            The byte buffer. Must not be {@literal null}.
-     * @return The number of bytes read.
+     * @return The number of bytes read, or -1 at the end of the file.
      */
     public static int read(final FileChannel channel, final ByteBuffer buffer) {
         assertArgumentNotNull("channel", channel);
@@ -97,6 +100,9 @@ public abstract class ChannelUtil {
 
     /**
      * Reads the contents of the file channel into a byte buffer.
+     * <p>
+     * This is a single read: it may read fewer bytes than {@code buffer.remaining()}.
+     * </p>
      *
      * @param channel
      *            The file channel. Must not be {@literal null}.
@@ -104,7 +110,7 @@ public abstract class ChannelUtil {
      *            The byte buffer. Must not be {@literal null}.
      * @param position
      *            The position to start reading from.
-     * @return The number of bytes read.
+     * @return The number of bytes read, or -1 if the position is at or beyond the end of the file.
      */
     public static int read(final FileChannel channel, final ByteBuffer buffer, final long position) {
         assertArgumentNotNull("channel", channel);
@@ -119,6 +125,10 @@ public abstract class ChannelUtil {
 
     /**
      * Writes the contents of the byte buffer to the file channel.
+     * <p>
+     * This is a single write: it may write fewer bytes than {@code buffer.remaining()}, so call it until the buffer has
+     * nothing remaining.
+     * </p>
      *
      * @param channel
      *            The file channel. Must not be {@literal null}.
@@ -139,6 +149,10 @@ public abstract class ChannelUtil {
 
     /**
      * Writes the contents of the byte buffer to the file channel.
+     * <p>
+     * This is a single write: it may write fewer bytes than {@code buffer.remaining()}, so call it until the buffer has
+     * nothing remaining.
+     * </p>
      *
      * @param channel
      *            The file channel. Must not be {@literal null}.
@@ -161,6 +175,10 @@ public abstract class ChannelUtil {
 
     /**
      * Transfers the contents of the file channel {@literal from} to {@literal to}.
+     * <p>
+     * The whole source is transferred, from its start: the position of {@literal from} is neither used nor changed. The
+     * bytes are written at the current position of {@literal to}.
+     * </p>
      *
      * @param from
      *            The source file channel. Must not be {@literal null}.

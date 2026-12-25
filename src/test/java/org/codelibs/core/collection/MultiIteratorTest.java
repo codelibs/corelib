@@ -16,13 +16,19 @@
 package org.codelibs.core.collection;
 
 import static java.util.Arrays.asList;
+import static java.util.Collections.emptyList;
 import static org.hamcrest.CoreMatchers.is;
 import static org.hamcrest.CoreMatchers.not;
-import static org.junit.Assert.assertThat;
+import static org.hamcrest.MatcherAssert.assertThat;
+import static org.junit.Assert.assertThrows;
 
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.Iterator;
 import java.util.List;
+import java.util.NoSuchElementException;
 
+import org.codelibs.core.exception.ClUnsupportedOperationException;
 import org.junit.Test;
 
 /**
@@ -39,7 +45,6 @@ public class MultiIteratorTest {
         final List<String> list1 = asList("Foo", "Bar");
         final List<String> list2 = asList("Baz");
 
-        @SuppressWarnings("unchecked")
         final Iterator<String> it = new MultiIterator<String>(list1.iterator(), list2.iterator());
 
         assertThat(it.hasNext(), is(true));
@@ -52,6 +57,56 @@ public class MultiIteratorTest {
         assertThat(it.next(), is("Baz"));
 
         assertThat(it.hasNext(), is(not(true)));
+    }
+
+    /**
+     * The {@link Iterable} of several {@link Iterable}s can be iterated more than once.
+     */
+    @Test
+    public void testIterableOfIterables() {
+        final List<String> list1 = new ArrayList<>(asList("Foo"));
+        final List<String> list2 = asList("Baz");
+        final List<String> empty = emptyList();
+        final Iterable<String> iterable = MultiIterator.iterable(list1, empty, list2);
+        // the sources are read when the iteration starts
+        list1.add("Bar");
+        assertThat(toList(iterable), is(asList("Foo", "Bar", "Baz")));
+        assertThat(toList(iterable), is(asList("Foo", "Bar", "Baz")));
+    }
+
+    /**
+     *
+     */
+    @Test
+    public void testIterableOfNullElement() {
+        final List<String> list = asList("Foo");
+        assertThrows(NullPointerException.class, () -> MultiIterator.iterable(list, null));
+    }
+
+    /**
+     *
+     */
+    @Test
+    public void testIterableOfIterators() {
+        final Iterable<String> iterable = MultiIterator.iterable(asList("Foo").iterator(), asList("Bar").iterator());
+        assertThat(toList(iterable), is(asList("Foo", "Bar")));
+    }
+
+    /**
+     *
+     */
+    @Test
+    public void testEndAndRemove() {
+        final Iterator<String> it = new MultiIterator<String>(Collections.<String> emptyIterator());
+        assertThat(it.hasNext(), is(false));
+        assertThrows(NoSuchElementException.class, () -> it.next());
+        assertThrows(ClUnsupportedOperationException.class, () -> it.remove());
+    }
+
+    private static List<String> toList(final Iterable<String> iterable) {
+        final List<String> result = new ArrayList<>();
+        iterable.forEach(result::add);
+        return result;
     }
 
 }

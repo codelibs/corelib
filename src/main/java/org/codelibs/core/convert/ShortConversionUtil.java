@@ -15,8 +15,6 @@
  */
 package org.codelibs.core.convert;
 
-import java.text.SimpleDateFormat;
-
 import org.codelibs.core.lang.StringUtil;
 import org.codelibs.core.text.DecimalFormatUtil;
 
@@ -52,26 +50,19 @@ public abstract class ShortConversionUtil {
      * @param pattern
      *            The pattern string
      * @return The converted {@link Short}
+     * @throws NumberFormatException
+     *             if the source is not a number, or its integral part is out of range
      */
     public static Short toShort(final Object o, final String pattern) {
-        if (o == null) {
-            return null;
-        } else if (o instanceof Short) {
-            return (Short) o;
-        } else if (o instanceof Number) {
-            return ((Number) o).shortValue();
-        } else if (o instanceof String) {
-            return toShort((String) o);
-        } else if (o instanceof java.util.Date) {
-            if (pattern != null) {
-                return Short.valueOf(new SimpleDateFormat(pattern).format(o));
-            }
-            return (short) ((java.util.Date) o).getTime();
-        } else if (o instanceof Boolean) {
-            return ((Boolean) o) ? (short) 1 : (short) 0;
-        } else {
-            return toShort(o.toString());
-        }
+        return switch (o) {
+        case null -> null;
+        case Short v -> v;
+        case Number n -> narrow(n);
+        case String s -> toShort(s);
+        case java.util.Date d -> pattern != null ? Short.valueOf(TemporalConversionUtil.format(d, pattern)) : narrow(d.getTime());
+        case Boolean b -> b ? (short) 1 : (short) 0;
+        default -> toShort(o.toString());
+        };
     }
 
     private static Short toShort(final String s) {
@@ -79,6 +70,10 @@ public abstract class ShortConversionUtil {
             return null;
         }
         return Short.valueOf(DecimalFormatUtil.normalize(s));
+    }
+
+    private static short narrow(final Number n) {
+        return (short) NumberConversionUtil.toLongInRange(n, Short.MIN_VALUE, Short.MAX_VALUE);
     }
 
     /**
@@ -100,31 +95,12 @@ public abstract class ShortConversionUtil {
      * @param pattern
      *            The pattern string
      * @return The converted {@literal short}
+     * @throws NumberFormatException
+     *             if the source is not a number, or its integral part is out of range
      */
     public static short toPrimitiveShort(final Object o, final String pattern) {
-        if (o == null) {
-            return 0;
-        } else if (o instanceof Number) {
-            return ((Number) o).shortValue();
-        } else if (o instanceof String) {
-            return toPrimitiveShort((String) o);
-        } else if (o instanceof java.util.Date) {
-            if (pattern != null) {
-                return Short.parseShort(new SimpleDateFormat(pattern).format(o));
-            }
-            return (short) ((java.util.Date) o).getTime();
-        } else if (o instanceof Boolean) {
-            return ((Boolean) o) ? (short) 1 : (short) 0;
-        } else {
-            return toPrimitiveShort(o.toString());
-        }
-    }
-
-    private static short toPrimitiveShort(final String s) {
-        if (StringUtil.isEmpty(s)) {
-            return 0;
-        }
-        return Short.parseShort(DecimalFormatUtil.normalize(s));
+        final Short v = toShort(o, pattern);
+        return v != null ? v : (short) 0;
     }
 
 }

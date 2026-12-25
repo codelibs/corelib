@@ -17,7 +17,10 @@ package org.codelibs.core.collection;
 
 import static org.hamcrest.CoreMatchers.is;
 import static org.hamcrest.CoreMatchers.not;
-import static org.junit.Assert.assertThat;
+import static org.hamcrest.MatcherAssert.assertThat;
+
+import java.util.ArrayList;
+import java.util.List;
 
 import org.codelibs.core.io.SerializeUtil;
 import org.junit.Test;
@@ -63,6 +66,37 @@ public class LruHashSetTest {
         copy.add("ccc");
         copy.add("ddd");
         assertThat(copy.size(), is(3));
+    }
+
+    /**
+     * {@link LruHashSet#contains(Object)} does not count as use.
+     *
+     * @throws Exception
+     */
+    @Test
+    public void testContainsDoesNotRefresh() throws Exception {
+        final LruHashSet<String> set = new LruHashSet<>(2);
+        set.add("aaa");
+        set.add("bbb");
+        assertThat(set.contains("aaa"), is(true));
+        set.add("ccc");
+        assertThat(new ArrayList<>(set), is(List.of("bbb", "ccc")));
+    }
+
+    /**
+     * Adding an element again refreshes it, and the iteration starts with the eldest element.
+     *
+     * @throws Exception
+     */
+    @Test
+    public void testAddRefreshes() throws Exception {
+        final LruHashSet<String> set = new LruHashSet<>(2);
+        set.add("aaa");
+        set.add("bbb");
+        assertThat(set.add("aaa"), is(false));
+        assertThat(new ArrayList<>(set), is(List.of("bbb", "aaa")));
+        set.add("ccc");
+        assertThat(new ArrayList<>(set), is(List.of("aaa", "ccc")));
     }
 
 }

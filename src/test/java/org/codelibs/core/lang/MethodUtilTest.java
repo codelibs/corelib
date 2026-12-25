@@ -19,7 +19,7 @@ import static org.codelibs.core.TestUtil.sameClass;
 import static org.hamcrest.CoreMatchers.is;
 import static org.hamcrest.CoreMatchers.not;
 import static org.hamcrest.CoreMatchers.nullValue;
-import static org.junit.Assert.assertThat;
+import static org.hamcrest.MatcherAssert.assertThat;
 
 import java.lang.reflect.Method;
 import java.util.List;
@@ -135,6 +135,14 @@ public class MethodUtilTest {
 
         m = Baz.class.getMethod("genericMap", Map.class);
         assertThat(MethodUtil.getValueTypeOfMapFromReturnType(m), is(sameClass(Class.class)));
+    }
+
+    /**
+     * A {@literal null} argument type does not break the signature.
+     */
+    @Test
+    public void testGetSignature_nullArgumentType() {
+        assertThat(MethodUtil.getSignature("foo", new Class<?>[] { null, String.class }), is("foo(null, java.lang.String)"));
     }
 
     /**

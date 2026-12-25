@@ -111,6 +111,10 @@ public interface BeanDesc {
 
     /**
      * Returns an {@link Iterable} of {@link PropertyDesc}.
+     * <p>
+     * Static methods are not accessors. A property is not listed if a setter takes another type than its getter returns,
+     * or, without a getter, if its setters take different types.
+     * </p>
      *
      * @return An {@link Iterable} of {@link PropertyDesc}
      */

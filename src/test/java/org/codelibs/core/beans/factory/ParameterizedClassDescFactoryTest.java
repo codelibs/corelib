@@ -18,8 +18,10 @@ package org.codelibs.core.beans.factory;
 import static org.codelibs.core.TestUtil.sameClass;
 import static org.hamcrest.CoreMatchers.is;
 import static org.hamcrest.CoreMatchers.nullValue;
-import static org.junit.Assert.assertThat;
+import static org.hamcrest.MatcherAssert.assertThat;
+import static org.junit.Assert.assertThrows;
 
+import java.lang.reflect.Constructor;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.lang.reflect.Type;
@@ -29,6 +31,7 @@ import java.util.Map;
 import java.util.Set;
 
 import org.codelibs.core.beans.ParameterizedClassDesc;
+import org.codelibs.core.exception.ClIllegalArgumentException;
 import org.junit.Test;
 
 /**
@@ -115,6 +118,83 @@ public class ParameterizedClassDescFactoryTest {
          * @return List
          */
         List<String> foo(Set<Integer> arg1, Map<String, Integer> arg2);
+    }
+
+    /**
+     * The constructor of an inner class has the outer instance as a parameter without generic type.
+     *
+     * @throws Exception
+     */
+    @Test
+    public void testConstructorParameterTypeOfInnerClass() throws Exception {
+        final Map<TypeVariable<?>, Type> map = ParameterizedClassDescFactory.getTypeVariables(Inner.class);
+        final Constructor<?> constructor = Inner.class.getConstructor(ParameterizedClassDescFactoryTest.class, List.class);
+        final ParameterizedClassDesc desc = ParameterizedClassDescFactory.createParameterizedClassDesc(constructor, 1, map);
+        assertThat(desc.getRawClass(), is(sameClass(List.class)));
+        assertThat(desc.getArguments()[0].getRawClass(), is(sameClass(String.class)));
+        assertThrows(ClIllegalArgumentException.class,
+                () -> ParameterizedClassDescFactory.createParameterizedClassDesc(constructor, 2, map));
+    }
+
+    /**
+     * A type variable bound to a parameterized type keeps the type arguments, each time that it occurs.
+     *
+     * @throws Exception
+     */
+    @Test
+    public void testTypeVariableBoundToParameterizedType() throws Exception {
+        final Map<TypeVariable<?>, Type> map = ParameterizedClassDescFactory.getTypeVariables(ListPair.class);
+        final ParameterizedClassDesc desc =
+                ParameterizedClassDescFactory.createParameterizedClassDesc(ListPair.class.getField("pair"), map);
+        for (final ParameterizedClassDesc argument : desc.getArguments()) {
+            assertThat(argument.getRawClass(), is(sameClass(List.class)));
+            assertThat(argument.getArguments()[0].getRawClass(), is(sameClass(String.class)));
+        }
+    }
+
+    /**
+     * A type variable bound to a type that contains it must not be expanded without end.
+     *
+     * @throws Exception
+     */
+    @Test
+    public void testSelfReferencingTypeVariable() throws Exception {
+        final Map<TypeVariable<?>, Type> map = ParameterizedClassDescFactory.getTypeVariables(Outer.Nested.class);
+        final ParameterizedClassDesc desc = ParameterizedClassDescFactory.createParameterizedClassDesc(Outer.class.getField("value"), map);
+        assertThat(desc.getRawClass(), is(sameClass(List.class)));
+    }
+
+    /** */
+    public class Inner {
+        /**
+         * @param list
+         */
+        public Inner(final List<String> list) {
+        }
+    }
+
+    /**
+     * @param <T>
+     */
+    public static class Pair<T> {
+        /** */
+        public Map<T, T> pair;
+    }
+
+    /** */
+    public static class ListPair extends Pair<List<String>> {
+    }
+
+    /**
+     * @param <T>
+     */
+    public static class Outer<T> {
+        /** */
+        public T value;
+
+        /** */
+        public class Nested extends Outer<List<T>> {
+        }
     }
 
 }

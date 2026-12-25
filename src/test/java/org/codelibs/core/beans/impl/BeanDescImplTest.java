@@ -20,21 +20,32 @@ import static org.hamcrest.CoreMatchers.is;
 import static org.hamcrest.CoreMatchers.not;
 import static org.hamcrest.CoreMatchers.notNullValue;
 import static org.hamcrest.CoreMatchers.nullValue;
-import static org.junit.Assert.assertThat;
+import static org.hamcrest.MatcherAssert.assertThat;
 import static org.junit.Assert.assertThrows;
 
 import java.math.BigDecimal;
+import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Date;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.Supplier;
+
+import javax.xml.namespace.QName;
 
 import org.codelibs.core.beans.BeanDesc;
+import org.codelibs.core.beans.ConstructorDesc;
 import org.codelibs.core.beans.FieldDesc;
 import org.codelibs.core.beans.MethodDesc;
 import org.codelibs.core.beans.ParameterizedClassDesc;
 import org.codelibs.core.beans.PropertyDesc;
 import org.codelibs.core.beans.factory.BeanDescFactory;
+import org.codelibs.core.beans.impl.sub.MogeBean;
+import org.codelibs.core.beans.impl.sub.MogeBeanFactory;
+import org.codelibs.core.exception.ClIllegalArgumentException;
+import org.codelibs.core.exception.ConstructorNotFoundRuntimeException;
 import org.codelibs.core.exception.MethodNotFoundRuntimeException;
 import org.junit.Test;
 
@@ -166,10 +177,7 @@ public class BeanDescImplTest {
     public void testGetMethodNames() throws Exception {
         final BeanDesc beanDesc = new BeanDescImpl(getClass());
         final String[] names = beanDesc.getMethodNames();
-        for (final String name : names) {
-            System.out.println(name);
-        }
-        assertThat(names.length > 0, is(true));
+        assertThat(Arrays.asList(names).contains("testGetMethodNames"), is(true));
     }
 
     /**
@@ -187,8 +195,9 @@ public class BeanDescImplTest {
     @Test
     public void testAddFields() throws Exception {
         final BeanDesc beanDesc = new BeanDescImpl(MyBean.class);
-        final FieldDesc eee = beanDesc.getFieldDesc("eee");
-        assertThat(eee.getField().isAccessible(), is(true));
+        final MogeBean moge = MogeBeanFactory.create("moge");
+        // a private field of a class that is not a nest mate of this one is accessible only if it was made so
+        assertThat(new BeanDescImpl(moge.getClass()).getFieldDesc("name").getField().canAccess(moge), is(true));
         final PropertyDesc pd = beanDesc.getPropertyDesc("ggg");
         assertThat(pd, is(notNullValue()));
         assertThat(pd.getPropertyName(), is("ggg"));
@@ -198,6 +207,7 @@ public class BeanDescImplTest {
     /**
      * @throws Exception
      */
+    @Test
     public void testFieldType() throws Exception {
         BeanDesc bd = BeanDescFactory.getBeanDesc(Hoge.class);
         PropertyDesc pd = bd.getPropertyDesc("foo");
@@ -232,6 +242,7 @@ public class BeanDescImplTest {
     /**
      * @throws Exception
      */
+    @Test
     public void testGetter() throws Exception {
         final BeanDesc bd = BeanDescFactory.getBeanDesc(Hoge.class);
         PropertyDesc pd = bd.getPropertyDesc("bar");
@@ -256,6 +267,7 @@ public class BeanDescImplTest {
     /**
      * @throws Exception
      */
+    @Test
     public void testSetter() throws Exception {
         final BeanDesc bd = BeanDescFactory.getBeanDesc(Hoge.class);
         PropertyDesc pd = bd.getPropertyDesc("baz");
@@ -494,6 +506,304 @@ public class BeanDescImplTest {
 
     /** */
     public static class Bar extends Foo<String> {
+    }
+
+    /**
+     * Methods named just get, is or set are not accessors.
+     */
+    @Test
+    public void testBareAccessorNames() {
+        final BeanDesc beanDesc = new BeanDescImpl(BareNames.class);
+        assertThat(beanDesc.getPropertyDescSize(), is(1));
+        assertThat(beanDesc.hasPropertyDesc("name"), is(true));
+    }
+
+    /**
+     * Classes of JDK modules outside the java packages can be introspected.
+     */
+    @Test
+    public void testJdkModuleClassOutsideJavaPackages() {
+        final BeanDesc beanDesc = new BeanDescImpl(QName.class);
+        assertThat(beanDesc.getPropertyDesc("localPart").getValue(new QName("a")), is((Object) "a"));
+    }
+
+    /**
+     * The type of an inherited generic accessor or field is the type argument, so values are converted to it.
+     */
+    @Test
+    public void testInheritedGenericProperty() {
+        final BeanDesc beanDesc = new BeanDescImpl(LongValue.class);
+        final LongValue bean = new LongValue();
+        for (final String name : new String[] { "value", "item" }) {
+            final PropertyDesc pd = beanDesc.getPropertyDesc(name);
+            assertThat(pd.getPropertyType(), is(sameClass(Long.class)));
+            pd.setValue(bean, "12");
+            assertThat(pd.getValue(bean), is((Object) 12L));
+        }
+    }
+
+    /**
+     * A type argument that is itself parameterized keeps its type arguments.
+     */
+    @Test
+    public void testInheritedGenericPropertyOfCollection() {
+        final BeanDesc beanDesc = new BeanDescImpl(ListValue.class);
+        for (final String name : new String[] { "value", "item" }) {
+            final PropertyDesc pd = beanDesc.getPropertyDesc(name);
+            assertThat(pd.getPropertyType(), is(sameClass(List.class)));
+            assertThat(pd.isParameterized(), is(true));
+            assertThat(pd.getElementClassOfCollection(), is(sameClass(String.class)));
+        }
+    }
+
+    /**
+     * A setter declared with the erased type of a generic getter stays usable.
+     */
+    @Test
+    public void testSetterWithErasedTypeOfGenericGetter() {
+        final PropertyDesc pd = new BeanDescImpl(StringGetter.class).getPropertyDesc("value");
+        final StringGetter bean = new StringGetter();
+        pd.setValue(bean, "a");
+        assertThat(pd.getPropertyType(), is(sameClass(String.class)));
+        assertThat(pd.getValue(bean), is((Object) "a"));
+    }
+
+    /**
+     * A setter of another type than the getter removes the property, so that copies do not call the getter.
+     */
+    @Test
+    public void testOverloadedSetter() {
+        final BeanDesc beanDesc = new BeanDescImpl(OverloadedSetter.class);
+        assertThat(beanDesc.hasPropertyDesc("foo"), is(false));
+        assertThat(beanDesc.hasPropertyDesc("bar"), is(false));
+    }
+
+    /**
+     * Static methods are not accessors.
+     */
+    @Test
+    public void testStaticAccessors() {
+        final BeanDesc beanDesc = new BeanDescImpl(StaticAccessors.class);
+        assertThat(beanDesc.hasPropertyDesc("instance"), is(false));
+        assertThat(beanDesc.hasPropertyDesc("global"), is(false));
+        assertThat(beanDesc.getPropertyDescSize(), is(1));
+    }
+
+    /**
+     * A number that does not fit into the parameter type and null for a primitive parameter are not suitable.
+     */
+    @Test
+    public void testNumberOutOfRange() {
+        final BeanDesc beanDesc = new BeanDescImpl(NumberArguments.class);
+        assertThrows(MethodNotFoundRuntimeException.class, () -> beanDesc.getSuitableMethodDesc("toShort", 100000));
+        assertThrows(MethodNotFoundRuntimeException.class, () -> beanDesc.getSuitableMethodDesc("toShort", Double.NaN));
+        assertThrows(MethodNotFoundRuntimeException.class, () -> beanDesc.getSuitableMethodDesc("toShort", (Object) null));
+        assertThrows(ConstructorNotFoundRuntimeException.class, () -> beanDesc.getSuitableConstructorDesc(3000000000L));
+        assertThat(beanDesc.getSuitableMethodDesc("toShort", 100).invoke(new NumberArguments(1), (short) 100), is((Object) "100"));
+        final NumberArguments bean = beanDesc.newInstance(new BigDecimal(10));
+        assertThat(bean.value, is(10));
+    }
+
+    /**
+     * The overload that takes exactly the class of the argument is preferred.
+     */
+    @Test
+    public void testExactOverload() {
+        final BeanDesc beanDesc = new BeanDescImpl(StringBuilder.class);
+        assertThat(beanDesc.getSuitableMethodDesc("append", "x").getParameterTypes()[0], is(sameClass(String.class)));
+        assertThat(beanDesc.getSuitableMethodDesc("append", 1).getParameterTypes()[0], is(sameClass(int.class)));
+        assertThat(beanDesc.getSuitableConstructorDesc("x").getParameterTypes()[0], is(sameClass(String.class)));
+    }
+
+    /**
+     *
+     */
+    @Test
+    public void testGetConstructorDescIndexOutOfBounds() {
+        final BeanDesc beanDesc = new BeanDescImpl(NumberArguments.class);
+        assertThrows(ClIllegalArgumentException.class, () -> beanDesc.getConstructorDesc(9));
+    }
+
+    /**
+     * The type arguments of a Map or Collection subclass are not those of the interface.
+     *
+     * @throws Exception
+     */
+    @Test
+    public void testTypeArgumentsOfSubclasses() throws Exception {
+        final BeanDesc beanDesc = new BeanDescImpl(SubclassHolder.class);
+        final PropertyDesc map = beanDesc.getPropertyDesc("map");
+        assertThat(map.getKeyClassOfMap(), is(sameClass(String.class)));
+        assertThat(map.getValueClassOfMap(), is(sameClass(Integer.class)));
+        assertThat(beanDesc.getPropertyDesc("list").getElementClassOfCollection(), is(sameClass(String.class)));
+
+        final FieldDesc field = beanDesc.getFieldDesc("map");
+        assertThat(field.getKeyClassOfMap(), is(sameClass(String.class)));
+        assertThat(field.getValueClassOfMap(), is(sameClass(Integer.class)));
+        assertThat(beanDesc.getFieldDesc("list").getElementClassOfCollection(), is(sameClass(String.class)));
+
+        final MethodDesc method = beanDesc.getMethodDescs("map")[0];
+        assertThat(method.getKeyClassOfMap(), is(sameClass(String.class)));
+        assertThat(method.getValueClassOfMap(), is(sameClass(Integer.class)));
+        assertThat(method.getKeyClassOfMap(0), is(sameClass(String.class)));
+        assertThat(method.getValueClassOfMap(0), is(sameClass(Integer.class)));
+        assertThat(method.getElementClassOfCollection(1), is(sameClass(String.class)));
+        assertThat(beanDesc.getMethodDescs("list")[0].getElementClassOfCollection(), is(sameClass(String.class)));
+
+        final ConstructorDesc constructor = beanDesc.getConstructorDesc(StringKeyMap.class, StringList.class);
+        assertThat(constructor.getKeyClassOfMap(0), is(sameClass(String.class)));
+        assertThat(constructor.getValueClassOfMap(0), is(sameClass(Integer.class)));
+        assertThat(constructor.getElementClassOfCollection(1), is(sameClass(String.class)));
+    }
+
+    /** */
+    public static class BareNames implements Supplier<String> {
+        @Override
+        public String get() {
+            return "get";
+        }
+
+        public boolean is() {
+            return true;
+        }
+
+        public void set(final String value) {
+        }
+
+        public String getName() {
+            return "name";
+        }
+    }
+
+    /**
+     * @param <T>
+     */
+    public static class GenericBase<T> {
+        private T value;
+
+        /** */
+        public T item;
+
+        public T getValue() {
+            return value;
+        }
+
+        public void setValue(final T value) {
+            this.value = value;
+        }
+    }
+
+    /** */
+    public static class LongValue extends GenericBase<Long> {
+    }
+
+    /** */
+    public static class ListValue extends GenericBase<List<String>> {
+    }
+
+    /**
+     * @param <T>
+     */
+    public static class GenericGetter<T> {
+        private Object value;
+
+        @SuppressWarnings("unchecked")
+        public T getValue() {
+            return (T) value;
+        }
+
+        public void setValue(final Object value) {
+            this.value = value;
+        }
+    }
+
+    /** */
+    public static class StringGetter extends GenericGetter<String> {
+    }
+
+    /** */
+    public static class OverloadedSetter {
+        private String foo;
+
+        public String getFoo() {
+            return foo;
+        }
+
+        public void setFoo(final int foo) {
+            this.foo = "int";
+        }
+
+        public void setFoo(final String foo) {
+            this.foo = foo;
+        }
+
+        public String getBar() {
+            return "bar";
+        }
+
+        public void setBar(final int bar) {
+        }
+    }
+
+    /** */
+    public static class StaticAccessors {
+        /** */
+        public String name;
+
+        public static StaticAccessors getInstance() {
+            return new StaticAccessors();
+        }
+
+        public static void setGlobal(final String global) {
+            throw new AssertionError(global);
+        }
+    }
+
+    /** */
+    public static class NumberArguments {
+        final int value;
+
+        public NumberArguments(final int value) {
+            this.value = value;
+        }
+
+        public String toShort(final short value) {
+            return String.valueOf(value);
+        }
+    }
+
+    /**
+     * @param <V>
+     */
+    public static class StringKeyMap<V> extends HashMap<String, V> {
+        private static final long serialVersionUID = 1L;
+    }
+
+    /**
+     * @param <X>
+     */
+    public static class StringList<X> extends ArrayList<String> {
+        private static final long serialVersionUID = 1L;
+    }
+
+    /** */
+    public static class SubclassHolder {
+        /** */
+        public StringKeyMap<Integer> map;
+
+        /** */
+        public StringList<Integer> list;
+
+        public SubclassHolder(final StringKeyMap<Integer> map, final StringList<Integer> list) {
+        }
+
+        public StringKeyMap<Integer> map(final StringKeyMap<Integer> map, final StringList<Integer> list) {
+            return map;
+        }
+
+        public StringList<Integer> list() {
+            return list;
+        }
     }
 
 }

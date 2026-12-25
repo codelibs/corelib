@@ -21,6 +21,10 @@ import java.util.Calendar;
 import java.util.Locale;
 import java.util.TimeZone;
 
+import org.codelibs.core.exception.ParseRuntimeException;
+import org.codelibs.core.misc.LocaleUtil;
+import org.codelibs.core.misc.TimeZoneUtil;
+
 /**
  * Utility class for conversions related to {@link Calendar}.
  *
@@ -36,6 +40,11 @@ public abstract class CalendarConversionUtil {
 
     /**
      * Converts to {@link Calendar}.
+     * <p>
+     * A string may be a date and time or a date only. The source is converted as by
+     * {@link TimestampConversionUtil#toCalendar(Object)}, and, if that fails, as by {@link DateConversionUtil#toCalendar(Object)}, so the
+     * calendar uses the locale of {@link org.codelibs.core.misc.LocaleUtil#getDefault()}.
+     * </p>
      *
      * @param o
      *            The object to convert
@@ -55,20 +64,16 @@ public abstract class CalendarConversionUtil {
      * @return The converted {@link Calendar}
      */
     public static Calendar toCalendar(final Object o, final String pattern) {
-        if (o instanceof Calendar) {
-            return (Calendar) o;
+        try {
+            return TimestampConversionUtil.toCalendar(o, pattern);
+        } catch (final ParseRuntimeException e) {
+            return DateConversionUtil.toCalendar(o, pattern);
         }
-        final java.util.Date date = DateConversionUtil.toDate(o, pattern);
-        if (date != null) {
-            final Calendar cal = Calendar.getInstance();
-            cal.setTime(date);
-            return cal;
-        }
-        return null;
     }
 
     /**
-     * Converts to a {@link Calendar} with the local {@link TimeZone} and {@link Locale}.
+     * Converts to a {@link Calendar} with the default time zone of {@link TimeZoneUtil} (UTC unless changed) and the default locale of
+     * {@link LocaleUtil}.
      *
      * @param calendar
      *            {@link Calendar}
@@ -76,7 +81,7 @@ public abstract class CalendarConversionUtil {
      */
     public static Calendar localize(final Calendar calendar) {
         assertArgumentNotNull("calendar", calendar);
-        final Calendar localCalendar = Calendar.getInstance();
+        final Calendar localCalendar = Calendar.getInstance(TimeZoneUtil.getDefault(), LocaleUtil.getDefault());
         localCalendar.setTimeInMillis(calendar.getTimeInMillis());
         return localCalendar;
     }

@@ -19,11 +19,13 @@ import static org.codelibs.core.misc.AssertionUtil.assertArgumentNotEmpty;
 import static org.codelibs.core.misc.AssertionUtil.assertArgumentNotNull;
 
 import java.text.DecimalFormat;
-import java.text.ParseException;
+import java.text.DecimalFormatSymbols;
+import java.text.ParsePosition;
 
 import org.codelibs.core.beans.Converter;
 import org.codelibs.core.exception.ParseRuntimeException;
 import org.codelibs.core.lang.StringUtil;
+import org.codelibs.core.text.DecimalFormatSymbolsUtil;
 
 /**
  * Converter for numbers.
@@ -53,12 +55,15 @@ public class NumberConverter implements Converter {
         if (StringUtil.isEmpty(value)) {
             return null;
         }
-        try {
-            return new DecimalFormat(pattern).parse(value);
-        } catch (final ParseException e) {
-            throw new ParseRuntimeException(e);
+        // the pattern may have leading or trailing spaces of its own, so try the text as it is first
+        Number number = parse(value);
+        if (number == null) {
+            number = parse(value.trim());
         }
-
+        if (number == null) {
+            throw new ParseRuntimeException(value);
+        }
+        return number;
     }
 
     @Override
@@ -66,13 +71,26 @@ public class NumberConverter implements Converter {
         if (value == null) {
             return null;
         }
-        return new DecimalFormat(pattern).format(value);
+        return createDecimalFormat().format(value);
     }
 
     @Override
     public boolean isTarget(final Class<?> clazz) {
         assertArgumentNotNull("clazz", clazz);
         return Number.class.isAssignableFrom(clazz);
+    }
+
+    private Number parse(final String text) {
+        final ParsePosition position = new ParsePosition(0);
+        final Number number = createDecimalFormat().parse(text, position);
+        // parse() stops at the first character that it does not know, which would silently drop the rest
+        return number != null && text.substring(position.getIndex()).isBlank() ? number : null;
+    }
+
+    private DecimalFormat createDecimalFormat() {
+        // the symbols of LocaleUtil, not of the JVM locale
+        final DecimalFormatSymbols symbols = DecimalFormatSymbolsUtil.getDecimalFormatSymbols();
+        return new DecimalFormat(pattern, symbols);
     }
 
 }

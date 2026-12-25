@@ -32,6 +32,10 @@ public abstract class BooleanConversionUtil {
 
     /**
      * Converts to {@link Boolean}.
+     * <p>
+     * A number is {@literal true} unless it is zero or NaN. A string is {@literal false} if it is {@literal "false"} (in any case) or
+     * {@literal "0"}, {@literal null} if it is empty, and {@literal true} otherwise. Any other object is {@literal true}.
+     * </p>
      *
      * @param o
      *            The object to convert
@@ -41,9 +45,9 @@ public abstract class BooleanConversionUtil {
         return switch (o) {
         case null -> null;
         case Boolean b -> b;
-        case Number n -> n.intValue() != 0;
+        case Number n -> n.doubleValue() != 0 && !Double.isNaN(n.doubleValue());
         case String s -> switch (s.toLowerCase(Locale.ROOT)) {
-        case "true" -> Boolean.TRUE;
+        case "" -> null;
         case "false", "0" -> Boolean.FALSE;
         default -> Boolean.TRUE;
         };

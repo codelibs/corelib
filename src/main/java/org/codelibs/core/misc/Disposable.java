@@ -18,8 +18,9 @@ package org.codelibs.core.misc;
 /**
  * Represents a disposable resource.
  * <p>
- * If there are resources that must be disposed of when the S2 container shuts down,
+ * If there are resources that must be disposed of at the end of the application,
  * create a class that implements this interface and register it with {@link DisposableUtil}.
+ * They are disposed of when {@link DisposableUtil#dispose()} is called.
  * </p>
  *
  * @author koichik

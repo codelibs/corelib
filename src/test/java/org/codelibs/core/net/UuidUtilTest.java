@@ -15,6 +15,9 @@
  */
 package org.codelibs.core.net;
 
+import java.util.HashSet;
+import java.util.Set;
+
 import junit.framework.TestCase;
 
 /**
@@ -26,11 +29,13 @@ public class UuidUtilTest extends TestCase {
     /**
      * Test method for {@link org.codelibs.core.net.UuidUtil#create()}.
      */
+    @SuppressWarnings("deprecation")
     public void testCreate() {
-        final String uuid = UuidUtil.create();
-        System.out.println(uuid);
-        final String uuid2 = UuidUtil.create();
-        System.out.println(uuid2);
-        assertFalse(uuid.equals(uuid2));
+        final Set<String> ids = new HashSet<>();
+        for (int i = 0; i < 100_000; i++) {
+            final String uuid = UuidUtil.create();
+            assertTrue(uuid, uuid.matches("[0-9a-f]{32}"));
+            assertTrue(uuid, ids.add(uuid));
+        }
     }
 }

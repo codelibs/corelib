@@ -15,7 +15,11 @@
  */
 package org.codelibs.core.convert;
 
+import java.math.BigDecimal;
 import java.math.BigInteger;
+
+import org.codelibs.core.lang.StringUtil;
+import org.codelibs.core.text.DecimalFormatUtil;
 
 /**
  * Utility class for conversions related to {@link BigInteger}.
@@ -51,17 +55,19 @@ public abstract class BigIntegerConversionUtil {
      * @return The converted {@link BigInteger}
      */
     public static BigInteger toBigInteger(final Object o, final String pattern) {
-        if (o == null) {
-            return null;
-        } else if (o instanceof BigInteger) {
-            return (BigInteger) o;
-        } else {
+        return switch (o) {
+        case null -> null;
+        case BigInteger i -> i;
+        case BigDecimal d -> d.toBigInteger();
+        // through the string, as for BigDecimal
+        case Double d -> new BigDecimal(d.toString()).toBigInteger();
+        case Float f -> new BigDecimal(f.toString()).toBigInteger();
+        case String s -> StringUtil.isEmpty(s) ? null : new BigInteger(DecimalFormatUtil.normalize(s));
+        default -> {
             final Long l = LongConversionUtil.toLong(o, pattern);
-            if (l == null) {
-                return null;
-            }
-            return BigInteger.valueOf(l);
+            yield l == null ? null : BigInteger.valueOf(l);
         }
+        };
     }
 
 }

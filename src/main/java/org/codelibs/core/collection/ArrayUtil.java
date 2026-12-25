@@ -15,13 +15,13 @@
  */
 package org.codelibs.core.collection;
 
-import static org.codelibs.core.collection.CollectionsUtil.newArrayList;
 import static org.codelibs.core.misc.AssertionUtil.assertArgument;
 import static org.codelibs.core.misc.AssertionUtil.assertArgumentNotNull;
 
 import java.lang.reflect.Array;
 import java.math.BigDecimal;
 import java.math.BigInteger;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 
@@ -254,11 +254,8 @@ public abstract class ArrayUtil {
     public static <T> T[] add(final T[] array, final T obj) {
         assertArgumentNotNull("array", array);
 
-        final int length = array.length;
-        @SuppressWarnings("unchecked")
-        final T[] newArray = (T[]) Array.newInstance(array.getClass().getComponentType(), length + 1);
-        System.arraycopy(array, 0, newArray, 0, length);
-        newArray[length] = obj;
+        final T[] newArray = Arrays.copyOf(array, array.length + 1);
+        newArray[array.length] = obj;
         return newArray;
     }
 
@@ -273,8 +270,7 @@ public abstract class ArrayUtil {
      */
     public static boolean[] add(final boolean[] array, final boolean value) {
         assertArgumentNotNull("array", array);
-        final boolean[] newArray = (boolean[]) Array.newInstance(boolean.class, array.length + 1);
-        System.arraycopy(array, 0, newArray, 0, array.length);
+        final boolean[] newArray = Arrays.copyOf(array, array.length + 1);
         newArray[array.length] = value;
         return newArray;
     }
@@ -291,8 +287,7 @@ public abstract class ArrayUtil {
     public static byte[] add(final byte[] array, final byte value) {
         assertArgumentNotNull("array", array);
 
-        final byte[] newArray = (byte[]) Array.newInstance(byte.class, array.length + 1);
-        System.arraycopy(array, 0, newArray, 0, array.length);
+        final byte[] newArray = Arrays.copyOf(array, array.length + 1);
         newArray[array.length] = value;
         return newArray;
     }
@@ -309,8 +304,7 @@ public abstract class ArrayUtil {
     public static short[] add(final short[] array, final short value) {
         assertArgumentNotNull("array", array);
 
-        final short[] newArray = (short[]) Array.newInstance(short.class, array.length + 1);
-        System.arraycopy(array, 0, newArray, 0, array.length);
+        final short[] newArray = Arrays.copyOf(array, array.length + 1);
         newArray[array.length] = value;
         return newArray;
     }
@@ -327,8 +321,7 @@ public abstract class ArrayUtil {
     public static int[] add(final int[] array, final int value) {
         assertArgumentNotNull("array", array);
 
-        final int[] newArray = (int[]) Array.newInstance(int.class, array.length + 1);
-        System.arraycopy(array, 0, newArray, 0, array.length);
+        final int[] newArray = Arrays.copyOf(array, array.length + 1);
         newArray[array.length] = value;
         return newArray;
     }
@@ -345,8 +338,7 @@ public abstract class ArrayUtil {
     public static long[] add(final long[] array, final long value) {
         assertArgumentNotNull("array", array);
 
-        final long[] newArray = (long[]) Array.newInstance(long.class, array.length + 1);
-        System.arraycopy(array, 0, newArray, 0, array.length);
+        final long[] newArray = Arrays.copyOf(array, array.length + 1);
         newArray[array.length] = value;
         return newArray;
     }
@@ -363,8 +355,7 @@ public abstract class ArrayUtil {
     public static float[] add(final float[] array, final float value) {
         assertArgumentNotNull("array", array);
 
-        final float[] newArray = (float[]) Array.newInstance(float.class, array.length + 1);
-        System.arraycopy(array, 0, newArray, 0, array.length);
+        final float[] newArray = Arrays.copyOf(array, array.length + 1);
         newArray[array.length] = value;
         return newArray;
     }
@@ -381,8 +372,7 @@ public abstract class ArrayUtil {
     public static double[] add(final double[] array, final double value) {
         assertArgumentNotNull("array", array);
 
-        final double[] newArray = (double[]) Array.newInstance(double.class, array.length + 1);
-        System.arraycopy(array, 0, newArray, 0, array.length);
+        final double[] newArray = Arrays.copyOf(array, array.length + 1);
         newArray[array.length] = value;
         return newArray;
     }
@@ -416,9 +406,7 @@ public abstract class ArrayUtil {
         if (b.length == 0) {
             return a;
         }
-        @SuppressWarnings("unchecked")
-        final T[] array = (T[]) Array.newInstance(a.getClass().getComponentType(), a.length + b.length);
-        System.arraycopy(a, 0, array, 0, a.length);
+        final T[] array = Arrays.copyOf(a, a.length + b.length);
         System.arraycopy(b, 0, array, a.length, b.length);
         return array;
     }
@@ -450,8 +438,7 @@ public abstract class ArrayUtil {
         if (b.length == 0) {
             return a;
         }
-        final boolean[] array = (boolean[]) Array.newInstance(boolean.class, a.length + b.length);
-        System.arraycopy(a, 0, array, 0, a.length);
+        final boolean[] array = Arrays.copyOf(a, a.length + b.length);
         System.arraycopy(b, 0, array, a.length, b.length);
         return array;
     }
@@ -483,8 +470,7 @@ public abstract class ArrayUtil {
         if (b.length == 0) {
             return a;
         }
-        final byte[] array = (byte[]) Array.newInstance(byte.class, a.length + b.length);
-        System.arraycopy(a, 0, array, 0, a.length);
+        final byte[] array = Arrays.copyOf(a, a.length + b.length);
         System.arraycopy(b, 0, array, a.length, b.length);
         return array;
     }
@@ -516,8 +502,7 @@ public abstract class ArrayUtil {
         if (b.length == 0) {
             return a;
         }
-        final short[] array = (short[]) Array.newInstance(short.class, a.length + b.length);
-        System.arraycopy(a, 0, array, 0, a.length);
+        final short[] array = Arrays.copyOf(a, a.length + b.length);
         System.arraycopy(b, 0, array, a.length, b.length);
         return array;
     }
@@ -549,8 +534,7 @@ public abstract class ArrayUtil {
         if (b.length == 0) {
             return a;
         }
-        final int[] array = (int[]) Array.newInstance(int.class, a.length + b.length);
-        System.arraycopy(a, 0, array, 0, a.length);
+        final int[] array = Arrays.copyOf(a, a.length + b.length);
         System.arraycopy(b, 0, array, a.length, b.length);
         return array;
     }
@@ -582,8 +566,7 @@ public abstract class ArrayUtil {
         if (b.length == 0) {
             return a;
         }
-        final long[] array = (long[]) Array.newInstance(long.class, a.length + b.length);
-        System.arraycopy(a, 0, array, 0, a.length);
+        final long[] array = Arrays.copyOf(a, a.length + b.length);
         System.arraycopy(b, 0, array, a.length, b.length);
         return array;
     }
@@ -615,8 +598,7 @@ public abstract class ArrayUtil {
         if (b.length == 0) {
             return a;
         }
-        final float[] array = (float[]) Array.newInstance(float.class, a.length + b.length);
-        System.arraycopy(a, 0, array, 0, a.length);
+        final float[] array = Arrays.copyOf(a, a.length + b.length);
         System.arraycopy(b, 0, array, a.length, b.length);
         return array;
     }
@@ -648,8 +630,7 @@ public abstract class ArrayUtil {
         if (b.length == 0) {
             return a;
         }
-        final double[] array = (double[]) Array.newInstance(double.class, a.length + b.length);
-        System.arraycopy(a, 0, array, 0, a.length);
+        final double[] array = Arrays.copyOf(a, a.length + b.length);
         System.arraycopy(b, 0, array, a.length, b.length);
         return array;
     }
@@ -681,8 +662,7 @@ public abstract class ArrayUtil {
         if (b.length == 0) {
             return a;
         }
-        final char[] array = (char[]) Array.newInstance(char.class, a.length + b.length);
-        System.arraycopy(a, 0, array, 0, a.length);
+        final char[] array = Arrays.copyOf(a, a.length + b.length);
         System.arraycopy(b, 0, array, a.length, b.length);
         return array;
     }
@@ -834,6 +814,7 @@ public abstract class ArrayUtil {
 
     /**
      * Returns the index of the first occurrence of the specified value in the array.
+     * {@literal NaN} is found, and {@literal 0.0} and {@literal -0.0} are regarded as equal.
      *
      * @param array
      *            the array
@@ -844,7 +825,7 @@ public abstract class ArrayUtil {
     public static int indexOf(final float[] array, final float value) {
         if (array != null) {
             for (int i = 0; i < array.length; ++i) {
-                if (array[i] == value) {
+                if (array[i] == value || Float.isNaN(value) && Float.isNaN(array[i])) {
                     return i;
                 }
             }
@@ -854,6 +835,7 @@ public abstract class ArrayUtil {
 
     /**
      * Returns the index of the first occurrence of the specified value in the array.
+     * {@literal NaN} is found, and {@literal 0.0} and {@literal -0.0} are regarded as equal.
      *
      * @param array
      *            the array
@@ -864,7 +846,7 @@ public abstract class ArrayUtil {
     public static int indexOf(final double[] array, final double value) {
         if (array != null) {
             for (int i = 0; i < array.length; ++i) {
-                if (array[i] == value) {
+                if (array[i] == value || Double.isNaN(value) && Double.isNaN(array[i])) {
                     return i;
                 }
             }
@@ -911,11 +893,7 @@ public abstract class ArrayUtil {
         if (index < 0) {
             return array;
         }
-        @SuppressWarnings("unchecked")
-        final T[] newArray = (T[]) Array.newInstance(array.getClass().getComponentType(), array.length - 1);
-        if (index > 0) {
-            System.arraycopy(array, 0, newArray, 0, index);
-        }
+        final T[] newArray = Arrays.copyOf(array, array.length - 1);
         if (index < array.length - 1) {
             System.arraycopy(array, index + 1, newArray, index, newArray.length - index);
         }
@@ -1291,8 +1269,13 @@ public abstract class ArrayUtil {
      */
     public static Object[] toObjectArray(final Object array) {
         assertArgumentNotNull("array", array);
-        assertArgument("array", array.getClass().isArray(), MessageFormatter.getSimpleMessage("ECL0104", array));
+        if (!array.getClass().isArray()) {
+            assertArgument("array", false, MessageFormatter.getSimpleMessage("ECL0104", array));
+        }
 
+        if (array instanceof final Object[] a) {
+            return Arrays.copyOf(a, a.length, Object[].class);
+        }
         final int length = Array.getLength(array);
         final Object[] objectArray = new Object[length];
         for (int i = 0; i < length; i++) {
@@ -1316,10 +1299,15 @@ public abstract class ArrayUtil {
     @SuppressWarnings("unchecked")
     public static <T> List<T> toList(final Object array) {
         assertArgumentNotNull("array", array);
-        assertArgument("array", array.getClass().isArray(), MessageFormatter.getSimpleMessage("ECL0104", array));
+        if (!array.getClass().isArray()) {
+            assertArgument("array", false, MessageFormatter.getSimpleMessage("ECL0104", array));
+        }
 
+        if (array instanceof final Object[] a) {
+            return new ArrayList<>((List<T>) Arrays.asList(a));
+        }
         final int length = Array.getLength(array);
-        final List<Object> list = newArrayList(length);
+        final List<Object> list = new ArrayList<>(length);
         for (int i = 0; i < length; i++) {
             list.add(Array.get(array, i));
         }

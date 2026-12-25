@@ -16,7 +16,8 @@
 package org.codelibs.core.io;
 
 import static org.hamcrest.CoreMatchers.is;
-import static org.junit.Assert.assertThat;
+import static org.hamcrest.MatcherAssert.assertThat;
+import static org.junit.Assert.assertThrows;
 
 import java.io.File;
 import java.io.FileOutputStream;
@@ -25,6 +26,7 @@ import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.io.Writer;
 import java.net.URL;
+import java.nio.file.Files;
 import java.util.Properties;
 
 import org.codelibs.core.exception.IORuntimeException;
@@ -32,7 +34,6 @@ import org.codelibs.core.exception.NullArgumentException;
 import org.codelibs.core.net.URLUtil;
 import org.junit.Rule;
 import org.junit.Test;
-import org.junit.rules.ExpectedException;
 import org.junit.rules.TemporaryFolder;
 
 /**
@@ -50,12 +51,6 @@ public class PropertiesUtilTest {
      */
     @Rule
     public TemporaryFolder tempFolder = new TemporaryFolder();
-
-    /**
-     * @see org.junit.rules.ExpectedException
-     */
-    @Rule
-    public ExpectedException exception = ExpectedException.none();
 
     /**
      * Test method for
@@ -77,10 +72,9 @@ public class PropertiesUtilTest {
      */
     @Test
     public void testLoadPropertiesInputStreamPropsNull() {
-        exception.expect(NullArgumentException.class);
-        exception.expectMessage(is("[ECL0008]argument[props] is null."));
         final InputStream inputStream = ResourceUtil.getResourceAsStream("org/codelibs/core/io/test.properties");
-        PropertiesUtil.load(null, inputStream);
+        final NullArgumentException e = assertThrows(NullArgumentException.class, () -> PropertiesUtil.load(null, inputStream));
+        assertThat(e.getMessage(), is("[ECL0008]argument[props] is null."));
     }
 
     /**
@@ -90,11 +84,10 @@ public class PropertiesUtilTest {
      */
     @Test
     public void testLoadPropertiesInputStreamInNull() {
-        exception.expect(NullArgumentException.class);
-        exception.expectMessage(is("[ECL0008]argument[in] is null."));
         final Properties properties = new Properties();
         final InputStream inputStream = null;
-        PropertiesUtil.load(properties, inputStream);
+        final NullArgumentException e = assertThrows(NullArgumentException.class, () -> PropertiesUtil.load(properties, inputStream));
+        assertThat(e.getMessage(), is("[ECL0008]argument[in] is null."));
     }
 
     /**
@@ -118,11 +111,10 @@ public class PropertiesUtilTest {
      */
     @Test
     public void testLoadPropertiesReaderPropsNull() {
-        exception.expect(NullArgumentException.class);
-        exception.expectMessage(is("[ECL0008]argument[props] is null."));
         final InputStreamReader inputStreamReader =
                 ReaderUtil.create(ResourceUtil.getResourceAsStream("org/codelibs/core/io/test.properties"), "UTF-8");
-        PropertiesUtil.load(null, inputStreamReader);
+        final NullArgumentException e = assertThrows(NullArgumentException.class, () -> PropertiesUtil.load(null, inputStreamReader));
+        assertThat(e.getMessage(), is("[ECL0008]argument[props] is null."));
     }
 
     /**
@@ -132,11 +124,10 @@ public class PropertiesUtilTest {
      */
     @Test
     public void testLoadPropertiesReaderReaderNull() {
-        exception.expect(NullArgumentException.class);
-        exception.expectMessage(is("[ECL0008]argument[reader] is null."));
         final InputStreamReader inputStreamReader = null;
         final Properties properties = new Properties();
-        PropertiesUtil.load(properties, inputStreamReader);
+        final NullArgumentException e = assertThrows(NullArgumentException.class, () -> PropertiesUtil.load(properties, inputStreamReader));
+        assertThat(e.getMessage(), is("[ECL0008]argument[reader] is null."));
     }
 
     /**
@@ -253,10 +244,9 @@ public class PropertiesUtilTest {
      */
     @Test
     public void testLoadPropertiesUrlThrowIOException() {
-        exception.expect(IORuntimeException.class);
-        exception.expectMessage(is("[ECL0040]IOException occurred, because java.io.IOException: load"));
         final Properties properties = new IOExceptionOccurProperties();
-        PropertiesUtil.load(properties, url);
+        final IORuntimeException e = assertThrows(IORuntimeException.class, () -> PropertiesUtil.load(properties, url));
+        assertThat(e.getMessage(), is("[ECL0040]IOException occurred, because java.io.IOException: load"));
     }
 
     private static class IOExceptionOccurProperties extends Properties {
@@ -281,6 +271,20 @@ public class PropertiesUtilTest {
         final Properties properties = new Properties();
         PropertiesUtil.load(properties, "org/codelibs/core/io/test.properties");
         assertThat(properties.getProperty("hoge"), is("ほげ"));
+    }
+
+    /**
+     * {@link org.codelibs.core.io.PropertiesUtil#store(Properties, File, String, String)}
+     *
+     * @throws IOException
+     */
+    @Test
+    public void testStoreUnknownEncodingKeepsFile() throws IOException {
+        final File file = tempFolder.newFile("kept.properties");
+        Files.writeString(file.toPath(), "a=A");
+
+        assertThrows(IORuntimeException.class, () -> PropertiesUtil.store(new Properties(), file, "UTF_8N", "comments"));
+        assertThat(Files.readString(file.toPath()), is("a=A"));
     }
 
 }

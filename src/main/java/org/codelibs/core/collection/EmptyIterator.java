@@ -16,6 +16,7 @@
 package org.codelibs.core.collection;
 
 import java.util.Iterator;
+import java.util.NoSuchElementException;
 
 import org.codelibs.core.exception.ClUnsupportedOperationException;
 
@@ -24,7 +25,9 @@ import org.codelibs.core.exception.ClUnsupportedOperationException;
  *
  * @author higa
  * @param <T> the element type
+ * @deprecated Use {@link java.util.Collections#emptyIterator()}.
  */
+@Deprecated(since = "0.8.0", forRemoval = false)
 public class EmptyIterator<T> implements Iterator<T> {
 
     /**
@@ -45,7 +48,7 @@ public class EmptyIterator<T> implements Iterator<T> {
 
     @Override
     public T next() {
-        throw new ClUnsupportedOperationException("next");
+        throw new NoSuchElementException();
     }
 
 }

@@ -18,6 +18,10 @@ package org.codelibs.core.exception;
 import static org.codelibs.core.collection.ArrayUtil.asArray;
 
 import java.sql.SQLException;
+import java.util.Collections;
+import java.util.IdentityHashMap;
+import java.util.Set;
+import java.util.StringJoiner;
 
 import org.codelibs.core.message.MessageFormatter;
 
@@ -47,8 +51,8 @@ public class SQLRuntimeException extends ClRuntimeException {
      * @return the <code>SQL</code>
      */
     protected static String getSql(final SQLException cause) {
-        if (cause instanceof ClSQLException) {
-            return ((ClSQLException) cause).getSql();
+        if (cause instanceof final ClSQLException e) {
+            return e.getSql();
         }
         return "";
     }
@@ -60,21 +64,24 @@ public class SQLRuntimeException extends ClRuntimeException {
      * @return the real message
      */
     protected static String getRealMessage(final SQLException cause) {
-        final StringBuilder buf = new StringBuilder(256);
-        buf.append(cause.getMessage()).append(" : [");
+        final StringJoiner joiner = new StringJoiner("], [", " : [", "]").setEmptyValue("");
+        // Both chains can be cyclic, so each one stops at the first exception it has already visited.
+        final Set<Throwable> visitedNext = Collections.newSetFromMap(new IdentityHashMap<>());
+        visitedNext.add(cause);
         SQLException next = cause.getNextException();
-        while (next != null) {
-            buf.append(MessageFormatter.getSimpleMessage("ECL0071", next.getMessage(), Integer.toString(next.getErrorCode()),
-                    next.getSQLState())).append("], [");
+        while (next != null && visitedNext.add(next)) {
+            joiner.add(MessageFormatter.getSimpleMessage("ECL0071", next.getMessage(), Integer.toString(next.getErrorCode()),
+                    next.getSQLState()));
             next = next.getNextException();
         }
+        final Set<Throwable> visitedCauses = Collections.newSetFromMap(new IdentityHashMap<>());
+        visitedCauses.add(cause);
         Throwable t = cause.getCause();
-        while (t != null) {
-            buf.append(t.getMessage()).append("], [");
+        while (t != null && visitedCauses.add(t)) {
+            joiner.add(String.valueOf(t.getMessage()));
             t = t.getCause();
         }
-        buf.setLength(buf.length() - 4);
-        return new String(buf);
+        return cause.getMessage() + joiner;
     }
 
 }

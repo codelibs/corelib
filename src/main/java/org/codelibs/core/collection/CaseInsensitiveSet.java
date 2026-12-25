@@ -27,6 +27,10 @@ import java.util.Set;
 
 /**
  * {@link Set} that is case-insensitive.
+ * <p>
+ * Elements are converted to lower case with {@link java.util.Locale#ROOT} when they are stored; the original spelling
+ * is not kept. Use {@code new TreeSet<>(String.CASE_INSENSITIVE_ORDER)} if it must be kept.
+ * </p>
  *
  * @author higa
  */
@@ -50,6 +54,7 @@ public class CaseInsensitiveSet extends AbstractSet<String> implements Set<Strin
      *
      * @param c the collection to copy from
      */
+    @SuppressWarnings("this-escape")
     public CaseInsensitiveSet(final Collection<String> c) {
         map = new CaseInsensitiveMap<>(Math.max((int) (c.size() / .75f) + 1, 16));
         addAll(c);
@@ -92,6 +97,16 @@ public class CaseInsensitiveSet extends AbstractSet<String> implements Set<Strin
     @Override
     public boolean remove(final Object o) {
         return map.remove(o) == PRESENT;
+    }
+
+    @Override
+    public boolean removeAll(final Collection<?> c) {
+        return map.keySet().removeAll(c);
+    }
+
+    @Override
+    public boolean retainAll(final Collection<?> c) {
+        return map.keySet().retainAll(c);
     }
 
     @Override

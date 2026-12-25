@@ -14,10 +14,10 @@ A Java utility library shared by the CodeLibs projects.
 
 ### Additional Components
 - **Text Processing** (`org.codelibs.core.text`) - JSON utilities, tokenization, decimal formatting, and text manipulation
-- **Logging Abstraction** (`org.codelibs.core.log`) - Logging facade supporting JCL (Jakarta Commons Logging) and JUL (Java Util Logging)
+- **Logging Abstraction** (`org.codelibs.core.log`) - Logging facade supporting SLF4J, Commons Logging and `java.util.logging`
 - **Concurrent Utilities** (`org.codelibs.core.concurrent`) - Running tasks in the common `ForkJoinPool`
 - **Crypto & Security** (`org.codelibs.core.crypto`, `org.codelibs.core.security`) - Cipher-based encryption and message digests
-- **XML Processing** (`org.codelibs.core.xml`) - XML DOM utilities, SAX parser helpers, and schema validation support
+- **XML Processing** (`org.codelibs.core.xml`) - XML DOM utilities and DOM and SAX parser helpers
 - **SQL Utilities** (`org.codelibs.core.sql`) - JDBC helper methods for result sets, prepared statements, and connection management
 - **Network & I/O** (`org.codelibs.core.net`, `org.codelibs.core.nio`) - URL utilities, UUID generation, MIME type detection, and NIO channel operations
 
@@ -25,7 +25,7 @@ A Java utility library shared by the CodeLibs projects.
 
 ### Requirements
 - Java 21 or later
-- Optional: Commons Logging (see [Logging](#logging))
+- Optional: SLF4J with a provider, or Commons Logging (see [Logging](#logging))
 
 ### Maven Dependency
 ```xml
@@ -83,16 +83,13 @@ int primitiveInt = IntegerConversionUtil.toPrimitiveInt(nullValue);  // Returns 
 import org.codelibs.core.collection.*;
 import java.util.*;
 
-// Collection creation
-List<String> list = CollectionsUtil.newArrayList();
-Map<String, Object> map = CollectionsUtil.newLinkedHashMap();
 Set<String> caseInsensitiveSet = new CaseInsensitiveSet();
 
 // Java 21 Sequenced Collections support
-SequencedCollection<String> sequenced = CollectionsUtil.newLinkedHashSet();
+SequencedCollection<String> sequenced = new LinkedHashSet<>(List.of("a", "b"));
 String first = CollectionsUtil.getFirst(sequenced);
 String last = CollectionsUtil.getLast(sequenced);
-SequencedCollection<String> reversed = CollectionsUtil.reversed(sequenced);
+SequencedCollection<String> reversed = sequenced.reversed();
 
 // Specialized collections
 LruHashMap<String, Object> lruCache = new LruHashMap<>(100); // LRU cache with max 100 entries
@@ -210,7 +207,7 @@ corelib/
 ## Configuration
 
 ### Logging
-`org.codelibs.core.log.Logger` writes to `java.util.logging` or Commons Logging. It uses Commons Logging when that is on the class path and SLF4J is not. There is no SLF4J adapter yet, so `java.util.logging` is used when SLF4J is present.
+`org.codelibs.core.log.Logger` uses SLF4J when an SLF4J provider is on the class path. Otherwise it uses Commons Logging, or `java.util.logging` when Commons Logging is absent or itself writes through SLF4J.
 
 ```java
 Logger logger = Logger.getLogger(MyClass.class);
@@ -224,6 +221,10 @@ BeanUtil.copyBeanToBean(source, dest, options -> options
     .excludeNull()                               // Skip null values
     .dateConverter("yyyy-MM-dd", "dateField"));  // Date format for a property
 ```
+
+## Upgrading
+
+See [UPGRADING.md](UPGRADING.md).
 
 ## Contributing
 

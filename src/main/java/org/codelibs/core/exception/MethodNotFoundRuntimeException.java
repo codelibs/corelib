@@ -108,7 +108,7 @@ public class MethodNotFoundRuntimeException extends ClRuntimeException {
         if (methodArgs == null) {
             return null;
         }
-        final Class<?>[] result = new Class[methodArgs.length];
+        final Class<?>[] result = new Class<?>[methodArgs.length];
         for (int i = 0; i < methodArgs.length; ++i) {
             if (methodArgs[i] != null) {
                 result[i] = methodArgs[i].getClass();

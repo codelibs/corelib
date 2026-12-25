@@ -123,6 +123,37 @@ public abstract class NumberConversionUtil {
     }
 
     /**
+     * Returns the integral part of a number, checking that it is in the range of the target type.
+     *
+     * @param n the number
+     * @param min the minimum value of the target type
+     * @param max the maximum value of the target type
+     * @return the integral part of the number
+     * @throws NumberFormatException if it is out of range, the same exception as for a string with that value
+     */
+    static long toLongInRange(final Number n, final long min, final long max) {
+        final boolean inRange = switch (n) {
+        case BigInteger i -> i.compareTo(BigInteger.valueOf(min)) >= 0 && i.compareTo(BigInteger.valueOf(max)) <= 0;
+        // compareTo is cheap even for a huge exponent, unlike the conversion to an integer
+        case BigDecimal d -> d.compareTo(BigDecimal.valueOf(min).subtract(BigDecimal.ONE)) > 0
+                && d.compareTo(BigDecimal.valueOf(max).add(BigDecimal.ONE)) < 0;
+        case Double d -> isInRange(d, min, max);
+        case Float f -> isInRange(f, min, max);
+        default -> n.longValue() >= min && n.longValue() <= max;
+        };
+        if (!inRange) {
+            throw new NumberFormatException("Value out of range: " + n);
+        }
+        return n.longValue();
+    }
+
+    private static boolean isInRange(final double value, final long min, final long max) {
+        // NaN fails both comparisons
+        final double integral = value < 0 ? Math.ceil(value) : Math.floor(value);
+        return integral >= min && integral < max + 1.0;
+    }
+
+    /**
      * Removes delimiters.
      *
      * @param value

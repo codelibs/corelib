@@ -42,6 +42,8 @@ public abstract class InitialContextUtil {
      * Creates and returns an initial context.
      *
      * @return the initial context
+     * @throws NamingRuntimeException
+     *             Thrown if the initial context cannot be created.
      */
     public static InitialContext create() {
         try {
@@ -57,6 +59,8 @@ public abstract class InitialContextUtil {
      * @param env
      *            The environment used to create the initial context. <code>null</code> indicates an empty environment.
      * @return The initial context
+     * @throws NamingRuntimeException
+     *             Thrown if the initial context cannot be created.
      */
     public static InitialContext create(final Hashtable<?, ?> env) {
         try {
@@ -75,7 +79,7 @@ public abstract class InitialContextUtil {
      *            The name of the object to look up. Must not be {@literal null} or an empty string.
      * @return The object bound to <code>jndiName</code>.
      * @throws NamingRuntimeException
-     *             Thrown if the initial context cannot be created.
+     *             Thrown if the lookup fails.
      */
     public static Object lookup(final InitialContext ctx, final String jndiName) throws NamingRuntimeException {
         assertArgumentNotNull("ctx", ctx);

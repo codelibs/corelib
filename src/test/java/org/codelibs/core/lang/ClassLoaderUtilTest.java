@@ -20,14 +20,17 @@ import static org.hamcrest.CoreMatchers.is;
 import static org.hamcrest.CoreMatchers.not;
 import static org.hamcrest.CoreMatchers.notNullValue;
 import static org.hamcrest.CoreMatchers.sameInstance;
-import static org.junit.Assert.assertThat;
+import static org.hamcrest.MatcherAssert.assertThat;
+import static org.junit.Assert.assertThrows;
 
+import java.net.URI;
 import java.net.URL;
 import java.net.URLClassLoader;
 import java.util.Iterator;
 
 import junit.framework.TestCase;
 
+import org.codelibs.core.exception.ClassNotFoundRuntimeException;
 import org.junit.Test;
 
 /**
@@ -71,9 +74,9 @@ public class ClassLoaderUtilTest {
      */
     @Test
     public void testIsAncestor() throws Exception {
-        final ClassLoader cl1 = new URLClassLoader(new URL[] { new URL("file:/foo") }, null);
-        final ClassLoader cl2 = new URLClassLoader(new URL[] { new URL("file:/bar") }, cl1);
-        final ClassLoader cl3 = new URLClassLoader(new URL[] { new URL("file:/baz") }, cl2);
+        final ClassLoader cl1 = new URLClassLoader(new URL[] { URI.create("file:/foo").toURL() }, null);
+        final ClassLoader cl2 = new URLClassLoader(new URL[] { URI.create("file:/bar").toURL() }, cl1);
+        final ClassLoader cl3 = new URLClassLoader(new URL[] { URI.create("file:/baz").toURL() }, cl2);
 
         assertThat(ClassLoaderUtil.isAncestor(cl3, cl2), is(true));
         assertThat(ClassLoaderUtil.isAncestor(cl3, cl1), is(true));
@@ -81,6 +84,31 @@ public class ClassLoaderUtilTest {
 
         assertThat(ClassLoaderUtil.isAncestor(cl1, cl2), is(not(true)));
         assertThat(ClassLoaderUtil.isAncestor(cl1, cl3), is(not(true)));
+    }
+
+    /**
+     * Without a context class loader the class loader of this library is searched.
+     */
+    @Test
+    public void testGetResources_noContextClassLoader() {
+        final String name = ClassLoaderUtil.class.getName().replace('.', '/') + ".class";
+        final ClassLoader context = Thread.currentThread().getContextClassLoader();
+        try {
+            Thread.currentThread().setContextClassLoader(null);
+            assertThat(ClassLoaderUtil.getResources(name).hasNext(), is(true));
+        } finally {
+            Thread.currentThread().setContextClassLoader(context);
+        }
+    }
+
+    /**
+     * The exception tells which class was not found.
+     */
+    @Test
+    public void testLoadClass_notFound() {
+        final ClassNotFoundRuntimeException e = assertThrows(ClassNotFoundRuntimeException.class,
+                () -> ClassLoaderUtil.loadClass(getClass().getClassLoader(), "no.such.Clazz"));
+        assertThat(e.getClassName(), is("no.such.Clazz"));
     }
 
 }

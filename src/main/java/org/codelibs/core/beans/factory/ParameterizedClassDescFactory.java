@@ -15,8 +15,6 @@
  */
 package org.codelibs.core.beans.factory;
 
-import static org.codelibs.core.collection.ArrayIterator.iterable;
-import static org.codelibs.core.collection.IndexedIterator.indexed;
 import static org.codelibs.core.lang.GenericsUtil.getActualClass;
 import static org.codelibs.core.lang.GenericsUtil.getGenericParameters;
 import static org.codelibs.core.lang.GenericsUtil.getTypeVariableMap;
@@ -28,7 +26,9 @@ import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.lang.reflect.Type;
 import java.lang.reflect.TypeVariable;
+import java.util.HashSet;
 import java.util.Map;
+import java.util.Set;
 
 import org.codelibs.core.beans.BeanDesc;
 import org.codelibs.core.beans.ConstructorDesc;
@@ -37,7 +37,6 @@ import org.codelibs.core.beans.MethodDesc;
 import org.codelibs.core.beans.ParameterizedClassDesc;
 import org.codelibs.core.beans.PropertyDesc;
 import org.codelibs.core.beans.impl.ParameterizedClassDescImpl;
-import org.codelibs.core.collection.Indexed;
 
 /**
  * Factory for creating {@link ParameterizedClassDesc} that represents the type of fields, method argument types, and return types.
@@ -107,9 +106,11 @@ public abstract class ParameterizedClassDescFactory {
     public static ParameterizedClassDesc createParameterizedClassDesc(final Constructor<?> constructor, final int index,
             final Map<TypeVariable<?>, Type> map) {
         assertArgumentNotNull("constructor", constructor);
+        assertArgumentArrayIndex("index", index, constructor.getParameterCount());
         assertArgumentNotNull("map", map);
 
-        return createParameterizedClassDesc(constructor.getGenericParameterTypes()[index], map);
+        // getGenericParameterTypes() omits the outer instance of an inner class, so its indexes do not match
+        return createParameterizedClassDesc(constructor.getParameters()[index].getParameterizedType(), map);
     }
 
     /**
@@ -158,21 +159,38 @@ public abstract class ParameterizedClassDescFactory {
      * @return A {@link ParameterizedClassDesc} that represents the type.
      */
     protected static ParameterizedClassDesc createParameterizedClassDesc(final Type type, final Map<TypeVariable<?>, Type> map) {
-        final Class<?> rowClass = getActualClass(type, map);
-        if (rowClass == null) {
-            return null;
+        return createParameterizedClassDesc(type, map, new HashSet<>());
+    }
+
+    private static ParameterizedClassDesc createParameterizedClassDesc(final Type type, final Map<TypeVariable<?>, Type> map,
+            final Set<TypeVariable<?>> expanding) {
+        // A type variable stands for the type that it is bound to, type arguments included. The variables being expanded are
+        // tracked because an inner class extending its generic outer class binds a variable to a type that contains it.
+        Type actualType = type;
+        final Set<TypeVariable<?>> resolved = new HashSet<>();
+        while (actualType instanceof final TypeVariable<?> variable && map.containsKey(variable) && expanding.add(variable)) {
+            resolved.add(variable);
+            actualType = map.get(variable);
         }
-        final ParameterizedClassDescImpl desc = new ParameterizedClassDescImpl(rowClass);
-        final Type[] parameterTypes = getGenericParameters(type);
-        if (parameterTypes == null) {
+        try {
+            final Class<?> rowClass = getActualClass(actualType, map);
+            if (rowClass == null) {
+                return null;
+            }
+            final ParameterizedClassDescImpl desc = new ParameterizedClassDescImpl(rowClass);
+            final Type[] parameterTypes = getGenericParameters(actualType);
+            if (parameterTypes == null) {
+                return desc;
+            }
+            final ParameterizedClassDesc[] parameterDescs = new ParameterizedClassDesc[parameterTypes.length];
+            for (int i = 0; i < parameterTypes.length; ++i) {
+                parameterDescs[i] = createParameterizedClassDesc(parameterTypes[i], map, expanding);
+            }
+            desc.setArguments(parameterDescs);
             return desc;
+        } finally {
+            expanding.removeAll(resolved);
         }
-        final ParameterizedClassDesc[] parameterDescs = new ParameterizedClassDesc[parameterTypes.length];
-        for (final Indexed<Type> parameterType : indexed(iterable(parameterTypes))) {
-            parameterDescs[parameterType.getIndex()] = createParameterizedClassDesc(parameterType.getElement(), map);
-        }
-        desc.setArguments(parameterDescs);
-        return desc;
     }
 
 }

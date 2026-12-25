@@ -16,17 +16,18 @@
 package org.codelibs.core.io;
 
 import static org.codelibs.core.collection.ArrayUtil.asArray;
-import static org.codelibs.core.collection.CollectionsUtil.newArrayList;
-import static org.codelibs.core.collection.CollectionsUtil.newConcurrentHashMap;
-import static org.codelibs.core.collection.CollectionsUtil.newHashSet;
 import static org.codelibs.core.misc.AssertionUtil.assertArgumentNotEmpty;
 import static org.codelibs.core.misc.AssertionUtil.assertArgumentNotNull;
 
 import java.io.File;
 import java.net.URL;
+import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.Iterator;
 import java.util.List;
+import java.util.Locale;
 import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentMap;
 import java.util.jar.JarFile;
 import java.util.zip.ZipEntry;
@@ -54,10 +55,24 @@ import org.codelibs.core.zip.ZipInputStreamUtil;
  * <li>{@literal jar}</li>
  * <li>{@literal wsjar} (WebSphere proprietary protocol, alias for {@literal jar})</li>
  * <li>{@literal zip} (WebLogic proprietary protocol, use {@literal jar} protocol for normal zip files)</li>
- * <li>{@literal code-source} (Oracle AS(OC4J) proprietary protocol)</li>
- * <li>{@literal vfsfile} (JBossAS5 proprietary protocol, alias for {@literal file})</li>
- * <li>{@literal vfszip} (JBossAS5 proprietary protocol)</li>
+ * <li>{@literal code-source} (Oracle AS(OC4J) proprietary protocol, legacy)</li>
+ * <li>{@literal vfsfile} (JBossAS5 proprietary protocol, alias for {@literal file}, legacy)</li>
+ * <li>{@literal vfszip} (JBossAS5 proprietary protocol, legacy)</li>
  * </ul>
+ * <p>
+ * The protocols marked as legacy belong to application servers which cannot run this library on Java 21.
+ * For a protocol of a special server, register a factory with {@link #addTraverserFactory(String, TraverserFactory)}.
+ * </p>
+ * <p>
+ * A returned {@link Traverser} may hold an open Jar file, so it must be closed:
+ * </p>
+ * <pre>
+ * for (final Traverser traverser : TraversalUtil.getTraversers("com.example")) {
+ *     try (traverser) {
+ *         traverser.forEach((ClassHandler) (packageName, shortClassName) -&gt; ...);
+ *     }
+ * }
+ * </pre>
  *
  * @author koichik
  * @see URLUtil#toCanonicalProtocol(String)
@@ -78,7 +93,7 @@ public abstract class TraversalUtil {
     private static final Logger logger = Logger.getLogger(TraversalUtil.class);
 
     /** Mapping from URL protocol (as key) to {@link TraverserFactory} (as value). */
-    protected static final ConcurrentMap<String, TraverserFactory> traverserFactories = newConcurrentHashMap();
+    protected static final ConcurrentMap<String, TraverserFactory> traverserFactories = new ConcurrentHashMap<>();
     static {
         addTraverserFactory("file", (url, rootPackage, rootDir) -> new FileSystemTraverser(getBaseDir(url, rootDir), rootPackage, rootDir));
         addTraverserFactory("jar", JarFileTraverser::new);
@@ -114,7 +129,8 @@ public abstract class TraversalUtil {
      *
      * @param referenceClass
      *            The base class. Must not be {@literal null}.
-     * @return A {@link Traverser} that handles a collection of classes or resources based on the specified class.
+     * @return A {@link Traverser} that handles a collection of classes or resources based on the specified class, or
+     *            {@literal null} if the protocol is not supported, for example {@literal jrt} for classes of the JDK.
      */
     public static Traverser getTraverser(final Class<?> referenceClass) {
         assertArgumentNotNull("referenceClass", referenceClass);
@@ -134,7 +150,8 @@ public abstract class TraversalUtil {
      *
      * @param rootDir
      *            The root directory. Must not be {@literal null} or an empty string.
-     * @return A {@link Traverser} that handles a collection of classes or resources based on the specified directory.
+     * @return A {@link Traverser} that handles a collection of classes or resources based on the specified directory, or
+     *            {@literal null} if the protocol is not supported, for example {@literal jrt} for resources of the JDK.
      */
     public static Traverser getTraverser(final String rootDir) {
         assertArgumentNotEmpty("rootDir", rootDir);
@@ -156,7 +173,7 @@ public abstract class TraversalUtil {
         }
 
         final String baseName = toDirectoryName(rootPackage);
-        final List<Traverser> list = newArrayList();
+        final List<Traverser> list = new ArrayList<>();
         for (final Iterator<URL> it = ClassLoaderUtil.getResources(baseName); it.hasNext();) {
             final URL url = it.next();
             final Traverser resourcesType = getTraverser(url, rootPackage, baseName);
@@ -239,6 +256,15 @@ public abstract class TraversalUtil {
             file = file.getParentFile();
         }
         return file;
+    }
+
+    private static boolean isInPackage(final String packageName, final String rootPackage) {
+        return StringUtil.isEmpty(rootPackage)
+                || packageName != null && (packageName.equals(rootPackage) || packageName.startsWith(rootPackage + "."));
+    }
+
+    private static boolean isInDirectory(final String path, final String rootDir) {
+        return StringUtil.isEmpty(rootDir) || path.startsWith(rootDir.endsWith("/") ? rootDir : rootDir + "/");
     }
 
     /**
@@ -383,7 +409,7 @@ public abstract class TraversalUtil {
         @Override
         public void forEach(final ClassHandler handler) {
             ClassTraversalUtil.forEach(jarFile, (ClassHandler) (packageName, shortClassName) -> {
-                if (rootPackage == null || packageName != null && packageName.startsWith(rootPackage)) {
+                if (isInPackage(packageName, rootPackage)) {
                     handler.processClass(packageName, shortClassName);
                 }
             });
@@ -392,7 +418,7 @@ public abstract class TraversalUtil {
         @Override
         public void forEach(final ResourceHandler handler) {
             ResourceTraversalUtil.forEach(jarFile, (ResourceHandler) (path, is) -> {
-                if (rootDir == null || path.startsWith(rootDir)) {
+                if (isInDirectory(path, rootDir)) {
                     handler.processResource(path, is);
                 }
             });
@@ -400,7 +426,7 @@ public abstract class TraversalUtil {
 
         @Override
         public void close() {
-            JarFileUtil.close(jarFile);
+            CloseableUtil.close(jarFile);
         }
 
     }
@@ -409,7 +435,10 @@ public abstract class TraversalUtil {
      * Object that handles a collection of resources represented by the vfszip protocol of JBossAS5.
      *
      * @author koichik
+     * @deprecated JBossAS5 cannot run this library on Java 21. For a protocol of a special server, implement
+     *             {@link Traverser} and register it with {@link TraversalUtil#addTraverserFactory(String, TraverserFactory)}.
      */
+    @Deprecated(since = "0.8.0", forRemoval = false)
     public static class VfsZipTraverser implements Traverser {
 
         /** Prefix for .class files inside a WAR. */
@@ -428,7 +457,7 @@ public abstract class TraversalUtil {
         protected final String prefix;
 
         /** Set of entry names inside the zip. */
-        protected final Set<String> entryNames = newHashSet();
+        protected final Set<String> entryNames = new HashSet<>();
 
         /**
          * Constructs an instance.
@@ -452,7 +481,7 @@ public abstract class TraversalUtil {
             loadFromZip(zipUrl);
             if (entryNames.isEmpty()) {
                 final String zipUrlString = zipUrl.toExternalForm();
-                if (zipUrlString.toUpperCase().endsWith(WAR_CLASSES_PREFIX)) {
+                if (zipUrlString.toUpperCase(Locale.ROOT).endsWith(WAR_CLASSES_PREFIX)) {
                     final URL warUrl = URLUtil.create(zipUrl, "../..");
                     final String path = warUrl.getPath();
                     zipUrl = FileUtil.toURL(new File(path.substring(0, path.length() - 1)));
@@ -491,7 +520,7 @@ public abstract class TraversalUtil {
             final ZipInputStream zis = new ZipInputStream(URLUtil.openStream(zipUrl));
             try {
                 ClassTraversalUtil.forEach(zis, prefix, (ClassHandler) (packageName, shortClassName) -> {
-                    if (rootPackage == null || packageName != null && packageName.startsWith(rootPackage)) {
+                    if (isInPackage(packageName, rootPackage)) {
                         handler.processClass(packageName, shortClassName);
                     }
                 });
@@ -505,7 +534,7 @@ public abstract class TraversalUtil {
             final ZipInputStream zis = new ZipInputStream(URLUtil.openStream(zipUrl));
             try {
                 ResourceTraversalUtil.forEach(zis, prefix, (ResourceHandler) (path, is) -> {
-                    if (rootDir == null || path.startsWith(rootDir)) {
+                    if (isInDirectory(path, rootDir)) {
                         handler.processResource(path, is);
                     }
                 });

@@ -16,11 +16,16 @@
 package org.codelibs.core.beans.util;
 
 import java.util.LinkedHashMap;
+import java.util.Map;
 
 import org.codelibs.core.exception.IllegalKeyOfBeanMapException;
 
 /**
  * A map with String keys that throws an exception when accessing (get) a non-existent key.
+ * <p>
+ * The {@code equals} of another map calls {@link #get(Object)}, so comparing for example a {@code HashMap} of the same size
+ * with a {@code BeanMap} that lacks one of its keys throws the exception as well. Call {@code beanMap.equals(other)} instead.
+ * </p>
  *
  * @author higa
  */
@@ -40,6 +45,17 @@ public class BeanMap extends LinkedHashMap<String, Object> {
             throw new IllegalKeyOfBeanMapException(key, this);
         }
         return super.get(key);
+    }
+
+    @Override
+    public boolean equals(final Object o) {
+        // AbstractMap.equals calls get() on the other map, which throws for a missing key if that is a BeanMap
+        return o == this || o instanceof final Map<?, ?> map && entrySet().equals(map.entrySet());
+    }
+
+    @Override
+    public int hashCode() {
+        return super.hashCode();
     }
 
 }

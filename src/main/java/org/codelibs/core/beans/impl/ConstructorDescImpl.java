@@ -19,6 +19,7 @@ import static org.codelibs.core.misc.AssertionUtil.assertArgumentArrayIndex;
 import static org.codelibs.core.misc.AssertionUtil.assertArgumentNotNull;
 
 import java.lang.reflect.Constructor;
+import java.lang.reflect.Modifier;
 import java.lang.reflect.Type;
 import java.lang.reflect.TypeVariable;
 import java.util.Collection;
@@ -37,7 +38,7 @@ import org.codelibs.core.lang.ConstructorUtil;
  */
 public class ConstructorDescImpl implements ConstructorDesc {
 
-    /** The {@link BeanDesc} of the class that owns this method */
+    /** The {@link BeanDesc} of the class that declares this constructor */
     protected final BeanDesc beanDesc;
 
     /** Constructor */
@@ -53,7 +54,7 @@ public class ConstructorDescImpl implements ConstructorDesc {
      * Constructs an instance.
      *
      * @param beanDesc
-     *            The {@link BeanDesc} of the class that owns this method. Must not be {@literal null}.
+     *            The {@link BeanDesc} of the class that declares this constructor. Must not be {@literal null}.
      * @param constructor
      *            The constructor. Must not be {@literal null}.
      */
@@ -63,6 +64,12 @@ public class ConstructorDescImpl implements ConstructorDesc {
 
         this.beanDesc = beanDesc;
         this.constructor = constructor;
+        // a public constructor of a class that is not public cannot be called by reflection without this
+        final Class<?> declaringClass = constructor.getDeclaringClass();
+        if (Modifier.isPublic(constructor.getModifiers()) && !Modifier.isPublic(declaringClass.getModifiers())
+                && !BeanDescImpl.isJdkClass(declaringClass)) {
+            constructor.trySetAccessible();
+        }
         parameterTypes = constructor.getParameterTypes();
         parameterizedClassDescs = new ParameterizedClassDesc[parameterTypes.length];
         final Map<TypeVariable<?>, Type> typeVariables = beanDesc.getTypeVariables();
@@ -111,11 +118,7 @@ public class ConstructorDescImpl implements ConstructorDesc {
         if (!Collection.class.isAssignableFrom(parameterTypes[index]) || !isParameterized(index)) {
             return null;
         }
-        final ParameterizedClassDesc pcd = parameterizedClassDescs[index].getArguments()[0];
-        if (pcd == null) {
-            return null;
-        }
-        return pcd.getRawClass();
+        return ParameterizedClassDescImpl.getTypeArgumentClass(parameterizedClassDescs[index], Collection.class, 0);
     }
 
     @Override
@@ -125,11 +128,7 @@ public class ConstructorDescImpl implements ConstructorDesc {
         if (!Map.class.isAssignableFrom(parameterTypes[index]) || !isParameterized(index)) {
             return null;
         }
-        final ParameterizedClassDesc pcd = parameterizedClassDescs[index].getArguments()[0];
-        if (pcd == null) {
-            return null;
-        }
-        return pcd.getRawClass();
+        return ParameterizedClassDescImpl.getTypeArgumentClass(parameterizedClassDescs[index], Map.class, 0);
     }
 
     @Override
@@ -139,11 +138,7 @@ public class ConstructorDescImpl implements ConstructorDesc {
         if (!Map.class.isAssignableFrom(parameterTypes[index]) || !isParameterized(index)) {
             return null;
         }
-        final ParameterizedClassDesc pcd = parameterizedClassDescs[index].getArguments()[1];
-        if (pcd == null) {
-            return null;
-        }
-        return pcd.getRawClass();
+        return ParameterizedClassDescImpl.getTypeArgumentClass(parameterizedClassDescs[index], Map.class, 1);
     }
 
     @SuppressWarnings("unchecked")

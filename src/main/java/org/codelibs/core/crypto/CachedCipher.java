@@ -25,6 +25,7 @@ import java.security.NoSuchAlgorithmException;
 import java.security.SecureRandom;
 import java.util.Queue;
 import java.util.concurrent.ConcurrentLinkedQueue;
+import java.util.function.Supplier;
 
 import javax.crypto.BadPaddingException;
 import javax.crypto.Cipher;
@@ -63,8 +64,10 @@ import org.codelibs.core.misc.Base64Util;
  * <strong>Security Considerations:</strong>
  * </p>
  * <ul>
- * <li>Default Blowfish algorithm is suitable for general-purpose encryption</li>
- * <li>For high-security applications, consider using AES with GCM mode via {@link #setAlgorithm(String)} and {@link #setTransformation(String)}</li>
+ * <li>The {@code encrypt}/{@code decrypt} methods use ECB mode (with the default Blowfish as well as with "AES") and
+ * give no integrity protection: equal blocks of plaintext give equal blocks of ciphertext, and blocks can be swapped or
+ * removed without notice. They exist for compatibility; do not use them to decide whether data is authentic.</li>
+ * <li>Use {@link #encryptWithIv(byte[], Key)} and {@link #decryptWithIv(byte[], Key)} (AES/GCM) for new data</li>
  * <li>Ensure keys are securely generated and stored</li>
  * <li>For production systems with stringent security requirements, consider using authenticated encryption modes</li>
  * </ul>
@@ -81,7 +84,12 @@ import org.codelibs.core.misc.Base64Util;
  * // Decrypt text
  * String decrypted = cipher.decryptText(encrypted);
  *
- * // For AES encryption
+ * // For AES in GCM mode (authenticated encryption)
+ * SecretKeySpec aesKey = new SecretKeySpec(keyBytes, "AES");
+ * byte[] sealed = cipher.encryptWithIv(data, aesKey);
+ * byte[] opened = cipher.decryptWithIv(sealed, aesKey);
+ *
+ * // For AES with the String key (ECB mode, without authentication)
  * CachedCipher aesCipher = new CachedCipher();
  * aesCipher.setAlgorithm("AES");
  * aesCipher.setTransformation("AES");
@@ -99,8 +107,6 @@ public class CachedCipher {
     }
 
     private static final String BLOWFISH = "Blowfish";
-
-    private static final String AES = "AES";
 
     /** Transformation used by the authenticated {@link #encryptWithIv}/{@link #decryptWithIv} API. */
     private static final String AES_GCM_TRANSFORMATION = "AES/GCM/NoPadding";
@@ -124,7 +130,9 @@ public class CachedCipher {
      * The transformation to use for the cipher when using Key objects.
      * Default is Blowfish to match the algorithm default.
      * <p>
-     * Note: For better security, consider using "AES/GCM/NoPadding" with proper IV handling.
+     * Note: a transformation that needs an IV (such as CBC or GCM) can decrypt nothing here, because {@code encrypt}
+     * cannot return the IV. Use {@link #encryptWithIv(byte[], Key)} and {@link #decryptWithIv(byte[], Key)} for
+     * authenticated encryption.
      * </p>
      */
     protected String transformation = BLOWFISH;
@@ -155,9 +163,12 @@ public class CachedCipher {
      * @param data
      *            the data to encrypt
      * @return the encrypted data
+     * @throws InvalidAlgorithmParameterRuntimeException
+     *             If the cipher mode needs an IV, which this method cannot return
      */
     public byte[] encrypt(final byte[] data) {
         final Cipher cipher = pollEncryptoCipher();
+        assertDecryptable(cipher, this::pollDecryptoCipher);
         byte[] encrypted;
         try {
             encrypted = cipher.doFinal(data);
@@ -192,9 +203,12 @@ public class CachedCipher {
      * @param key
      *            the key to use for encryption
      * @return the encrypted data
+     * @throws InvalidAlgorithmParameterRuntimeException
+     *             If the cipher mode needs an IV, which this method cannot return
      */
     public byte[] encrypt(final byte[] data, final Key key) {
         final Cipher cipher = pollEncryptoCipher(key);
+        assertDecryptable(cipher, () -> pollDecryptoCipher(key));
         byte[] encrypted;
         try {
             encrypted = cipher.doFinal(data);
@@ -440,6 +454,22 @@ public class CachedCipher {
     }
 
     /**
+     * Rejects a mode whose output could not be decrypted: the decryption cipher cannot start without the IV, which
+     * encrypt cannot return. A mode with a fixed default IV (e.g. AES key wrap) is accepted.
+     */
+    private void assertDecryptable(final Cipher cipher, final Supplier<Cipher> decrypto) {
+        if (cipher.getIV() == null) {
+            return;
+        }
+        try {
+            offerDecryptoCipher(decrypto.get());
+        } catch (final InvalidKeyRuntimeException e) {
+            throw new InvalidAlgorithmParameterRuntimeException(new InvalidAlgorithmParameterException(
+                    cipher.getAlgorithm() + " needs an IV, which encrypt cannot return. Use encryptWithIv(byte[], Key)."));
+        }
+    }
+
+    /**
      * Polls an encryption cipher from the queue, creating a new one if none are available.
      *
      * @return an encryption cipher
@@ -447,7 +477,8 @@ public class CachedCipher {
     protected Cipher pollEncryptoCipher() {
         Cipher cipher = encryptoQueue.poll();
         try {
-            if (cipher == null) {
+            // the queue is shared by the String key and Key methods, which may use different ciphers
+            if (cipher == null || !cipher.getAlgorithm().equals(algorithm)) {
                 cipher = Cipher.getInstance(algorithm);
             }
             // Always (re-)initialize so a pooled cipher never retains a stale key.
@@ -475,7 +506,8 @@ public class CachedCipher {
     protected Cipher pollEncryptoCipher(final Key key) {
         Cipher cipher = encryptoQueue.poll();
         try {
-            if (cipher == null) {
+            // the queue is shared by the String key and Key methods, which may use different ciphers
+            if (cipher == null || !cipher.getAlgorithm().equals(transformation)) {
                 cipher = Cipher.getInstance(transformation);
             }
             // Always (re-)initialize with the given key; a pooled cipher may hold a different key.
@@ -508,7 +540,8 @@ public class CachedCipher {
     protected Cipher pollDecryptoCipher() {
         Cipher cipher = decryptoQueue.poll();
         try {
-            if (cipher == null) {
+            // the queue is shared by the String key and Key methods, which may use different ciphers
+            if (cipher == null || !cipher.getAlgorithm().equals(algorithm)) {
                 cipher = Cipher.getInstance(algorithm);
             }
             // Always (re-)initialize so a pooled cipher never retains a stale key.
@@ -536,7 +569,8 @@ public class CachedCipher {
     protected Cipher pollDecryptoCipher(final Key key) {
         Cipher cipher = decryptoQueue.poll();
         try {
-            if (cipher == null) {
+            // the queue is shared by the String key and Key methods, which may use different ciphers
+            if (cipher == null || !cipher.getAlgorithm().equals(transformation)) {
                 cipher = Cipher.getInstance(transformation);
             }
             // Always (re-)initialize with the given key; a pooled cipher may hold a different key.

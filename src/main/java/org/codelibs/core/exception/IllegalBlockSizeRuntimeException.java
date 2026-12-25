@@ -32,7 +32,7 @@ public class IllegalBlockSizeRuntimeException extends ClRuntimeException {
      *            the cause
      */
     public IllegalBlockSizeRuntimeException(final IllegalBlockSizeException cause) {
-        super("ECL0105", new Object[] { cause.getMessage() }, cause);
+        super("ECL0105", new Object[] { cause }, cause);
     }
 
 }

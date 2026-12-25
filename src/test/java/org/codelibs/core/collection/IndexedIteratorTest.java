@@ -15,14 +15,14 @@
  */
 package org.codelibs.core.collection;
 
-import static org.codelibs.core.collection.CollectionsUtil.newArrayList;
 import static org.codelibs.core.collection.IndexedIterator.indexed;
 import static org.codelibs.core.io.LineIterator.iterable;
 import static org.hamcrest.CoreMatchers.is;
 import static org.hamcrest.CoreMatchers.not;
-import static org.junit.Assert.assertThat;
+import static org.hamcrest.MatcherAssert.assertThat;
 
 import java.io.StringReader;
+import java.util.ArrayList;
 import java.util.List;
 
 import org.junit.Test;
@@ -38,7 +38,7 @@ public class IndexedIteratorTest {
      */
     @Test
     public void test() throws Exception {
-        final List<String> list = newArrayList();
+        final List<String> list = new ArrayList<>();
         list.add("aaa");
         list.add("bbb");
         list.add("ccc");
@@ -67,14 +67,14 @@ public class IndexedIteratorTest {
      */
     @Test
     public void testForEach() throws Exception {
-        final List<String> list = newArrayList();
+        final List<String> list = new ArrayList<>();
         list.add("aaa");
         list.add("bbb");
         list.add("ccc");
-        for (final Indexed<String> indexed : indexed(list)) {
-            System.out.println(indexed.getIndex());
-            System.out.println(indexed.getElement());
-        }
+        final Iterable<Indexed<String>> iterable = indexed(list);
+        // the Iterable can be iterated more than once
+        assertThat(toStrings(iterable), is(List.of("0:aaa", "1:bbb", "2:ccc")));
+        assertThat(toStrings(iterable), is(List.of("0:aaa", "1:bbb", "2:ccc")));
     }
 
     /**
@@ -83,10 +83,15 @@ public class IndexedIteratorTest {
     @Test
     public void testForEachLineIterator() throws Exception {
         final StringReader reader = new StringReader("aaa\nbbb\nccc\n");
-        for (final Indexed<String> indexed : indexed(iterable(reader))) {
-            System.out.println(indexed.getIndex());
-            System.out.println(indexed.getElement());
+        assertThat(toStrings(indexed(iterable(reader))), is(List.of("0:aaa", "1:bbb", "2:ccc")));
+    }
+
+    private static List<String> toStrings(final Iterable<Indexed<String>> iterable) {
+        final List<String> result = new ArrayList<>();
+        for (final Indexed<String> indexed : iterable) {
+            result.add(indexed.getIndex() + ":" + indexed.getElement());
         }
+        return result;
     }
 
 }

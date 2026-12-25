@@ -19,9 +19,15 @@ import static org.hamcrest.CoreMatchers.equalTo;
 import static org.hamcrest.CoreMatchers.is;
 import static org.hamcrest.CoreMatchers.not;
 import static org.hamcrest.CoreMatchers.notNullValue;
-import static org.junit.Assert.assertThat;
+import static org.hamcrest.MatcherAssert.assertThat;
 
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.Locale;
+import java.util.Set;
+import java.util.TreeSet;
+import java.util.regex.Pattern;
+import java.util.stream.Stream;
 
 import org.codelibs.core.misc.DisposableUtil;
 import org.codelibs.core.misc.LocaleUtil;
@@ -128,6 +134,99 @@ public class MessageFormatterTest {
 
         DisposableUtil.dispose();
         assertThat(MessageFormatter.initialized, is(not(true)));
+    }
+
+    /**
+     * The thread that initializes the MessageFormatter must not keep its lock while it waits for the DisposableUtil lock.
+     *
+     * @throws Exception
+     */
+    @Test(timeout = 10000)
+    public void testGetMessageWhileDisposableUtilIsLocked() throws Exception {
+        DisposableUtil.dispose();
+        final Thread initializer = new Thread(() -> MessageFormatter.getMessage("EMSG0000"));
+        initializer.setDaemon(true);
+        final Thread holder = new Thread(() -> {
+            synchronized (DisposableUtil.class) {
+                initializer.start();
+                while (initializer.getState() != Thread.State.BLOCKED && initializer.getState() != Thread.State.TERMINATED) {
+                    Thread.onSpinWait();
+                }
+                MessageFormatter.getMessage("EMSG0000");
+            }
+        });
+        holder.setDaemon(true);
+        holder.start();
+
+        holder.join(5000);
+        assertThat(holder.isAlive(), is(false));
+        initializer.join(5000);
+        assertThat(initializer.isAlive(), is(false));
+    }
+
+    /**
+     * @throws Exception
+     */
+    @Test
+    public void testArgumentsAreFormattedForTheLocaleOfThePattern() throws Exception {
+        final Locale defaultLocale = Locale.getDefault();
+        try {
+            Locale.setDefault(Locale.GERMANY);
+            LocaleUtil.setDefault(() -> Locale.ENGLISH);
+            assertThat(MessageFormatter.getSimpleMessage("ECL0001", 1234.5), is("1,234.5 not found"));
+        } finally {
+            Locale.setDefault(defaultLocale);
+        }
+    }
+
+    /**
+     * @throws Exception
+     */
+    @Test
+    public void testArgumentWhoseToStringThrows() throws Exception {
+        final Object arg = new Object() {
+            @Override
+            public String toString() {
+                throw new IllegalStateException("broken toString");
+            }
+        };
+        assertThat(MessageFormatter.getSimpleMessage("EMSG0001", arg), is(arg.getClass().getName()));
+        assertThat(MessageFormatter.getSimpleMessage("EXXX0001", "a", arg, null), is("a, " + arg.getClass().getName() + ", null"));
+    }
+
+    /**
+     * @throws Exception
+     */
+    @Test
+    public void testCoreMessages() throws Exception {
+        LocaleUtil.setDefault(() -> Locale.ENGLISH);
+        assertThat(MessageFormatter.getSimpleMessage("ECL0014", "i"), is("argument[i] is illegal. because the array index is negative."));
+        assertThat(MessageFormatter.getSimpleMessage("ECL0015", "i", "3"),
+                is("argument[i] is illegal. because the array index is not less than the array size[3]."));
+        assertThat(MessageFormatter.getSimpleMessage("ECL0098", "a", "b", "c", "d", "e", "f", "g", "h", "i", "j"),
+                is("Exception occurred when value(h) of class f[g] is set to c[d] property(e) of class(a)[b]. Target class is (i)[j]."));
+        assertThat(MessageFormatter.getSimpleMessage("WCL0013", "p", "u"),
+                is("Protocol of URL(u) corresponding to root package(p) is unknown."));
+        assertThat(MessageFormatter.getSimpleMessage("WCL0014", "p"),
+                is("resource corresponding to root package(p) was not found from the class path."));
+    }
+
+    /**
+     * @throws Exception
+     */
+    @Test
+    public void testEveryMessageCodeInTheSourcesHasAPattern() throws Exception {
+        final Pattern code = Pattern.compile("\"([DIWEF]CL\\d{4})\"");
+        final Set<String> codes = new TreeSet<>();
+        try (Stream<Path> paths = Files.walk(Path.of("src/main/java"))) {
+            for (final Path path : paths.filter(p -> p.toString().endsWith(".java")).toList()) {
+                code.matcher(Files.readString(path)).results().forEach(r -> codes.add(r.group(1)));
+            }
+        }
+        assertThat(codes.contains("ECL0008"), is(true));
+        for (final String messageCode : codes) {
+            assertThat(messageCode, MessageFormatter.getPattern(messageCode), is(notNullValue()));
+        }
     }
 
 }

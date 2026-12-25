@@ -19,7 +19,7 @@ import static org.hamcrest.CoreMatchers.is;
 import static org.hamcrest.CoreMatchers.not;
 import static org.hamcrest.CoreMatchers.notNullValue;
 import static org.hamcrest.CoreMatchers.sameInstance;
-import static org.junit.Assert.assertThat;
+import static org.hamcrest.MatcherAssert.assertThat;
 
 import org.codelibs.core.beans.BeanDesc;
 import org.codelibs.core.beans.MethodDesc;
@@ -98,6 +98,26 @@ public class MethodDescTest {
          */
         public static String bar(final String arg) {
             return arg;
+        }
+    }
+
+    /**
+     * @throws Exception
+     */
+    @Test
+    public void testPublicMethodOfNonPublicClass() throws Exception {
+        final BeanDesc beanDesc = new BeanDescImpl(HiddenBean.class);
+        assertThat(beanDesc.getMethodDesc("foo").invoke(new HiddenBean()), is((Object) "hoge"));
+        assertThat(beanDesc.getMethodDesc("bar").invokeStatic(), is((Object) "moge"));
+    }
+
+    static class HiddenBean {
+        public String foo() {
+            return "hoge";
+        }
+
+        public static String bar() {
+            return "moge";
         }
     }
 

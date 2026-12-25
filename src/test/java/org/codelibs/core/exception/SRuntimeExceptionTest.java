@@ -17,7 +17,10 @@ package org.codelibs.core.exception;
 
 import static org.codelibs.core.collection.ArrayUtil.asArray;
 import static org.hamcrest.CoreMatchers.is;
-import static org.junit.Assert.assertThat;
+import static org.hamcrest.MatcherAssert.assertThat;
+import static org.junit.Assert.assertThrows;
+
+import java.io.IOException;
 
 import org.junit.Test;
 
@@ -36,7 +39,8 @@ public class SRuntimeExceptionTest {
         assertThat(ex.getMessageCode(), is("ECL0001"));
         assertThat(ex.getArgs().length, is(1));
         assertThat(ex.getArgs()[0], is((Object) "hoge"));
-        System.out.println(ex.getMessage());
+        assertThat(ex.getMessage(), is("[ECL0001]hoge not found"));
+        assertThat(ex.getSimpleMessage(), is("hoge not found"));
     }
 
     /**
@@ -47,7 +51,26 @@ public class SRuntimeExceptionTest {
         final Throwable t = new NullPointerException("test");
         final ClRuntimeException ex = new ClRuntimeException("ECL0017", asArray(t), t);
         assertThat(ex.getCause(), is(t));
-        ex.printStackTrace();
+        assertThat(ex.getMessage(), is("[ECL0017]Exception occurred, because java.lang.NullPointerException: test"));
+    }
+
+    /**
+     * @throws Exception
+     */
+    @Test
+    public void testInitCauseWithoutCauseArgument() throws Exception {
+        final Throwable t = new IOException("x");
+        assertThat(new ClRuntimeException("ECL0108").initCause(t).getCause(), is(t));
+        assertThat(new ClRuntimeException("ECL0001", asArray("hoge")).initCause(t).getCause(), is(t));
+    }
+
+    /**
+     * @throws Exception
+     */
+    @Test
+    public void testNullCauseArgumentFixesTheCause() throws Exception {
+        final ClRuntimeException ex = new ClRuntimeException("ECL0108", (Throwable) null);
+        assertThrows(IllegalStateException.class, () -> ex.initCause(new IOException("x")));
     }
 
 }

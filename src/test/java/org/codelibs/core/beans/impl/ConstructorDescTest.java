@@ -19,7 +19,7 @@ import static org.hamcrest.CoreMatchers.is;
 import static org.hamcrest.CoreMatchers.notNullValue;
 import static org.hamcrest.CoreMatchers.nullValue;
 import static org.hamcrest.CoreMatchers.sameInstance;
-import static org.junit.Assert.assertThat;
+import static org.hamcrest.MatcherAssert.assertThat;
 
 import java.lang.reflect.Constructor;
 
@@ -85,6 +85,24 @@ public class ConstructorDescTest {
          * @param s
          */
         public MyBean(final String s) {
+            this.s = s;
+        }
+    }
+
+    /**
+     * @throws Exception
+     */
+    @Test
+    public void testPublicConstructorOfNonPublicClass() throws Exception {
+        final BeanDesc beanDesc = new BeanDescImpl(HiddenBean.class);
+        final HiddenBean bean = beanDesc.newInstance("hoge");
+        assertThat(bean.s, is("hoge"));
+    }
+
+    static class HiddenBean {
+        final String s;
+
+        public HiddenBean(final String s) {
             this.s = s;
         }
     }

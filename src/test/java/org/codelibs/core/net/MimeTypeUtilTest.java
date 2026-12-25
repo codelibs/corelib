@@ -16,17 +16,16 @@
 package org.codelibs.core.net;
 
 import static org.hamcrest.CoreMatchers.is;
+import static org.hamcrest.MatcherAssert.assertThat;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertThrows;
 
 import java.net.URLConnection;
 
 import org.codelibs.core.exception.EmptyArgumentException;
 import org.codelibs.core.io.ResourceUtil;
-import org.codelibs.core.lang.ClassUtil;
-import org.junit.Rule;
 import org.junit.Test;
-import org.junit.rules.ExpectedException;
 
 /**
  * @author shot
@@ -34,17 +33,11 @@ import org.junit.rules.ExpectedException;
 public class MimeTypeUtilTest {
 
     /**
-     * @see org.junit.rules.ExpectedException
-     */
-    @Rule
-    public ExpectedException exception = ExpectedException.none();
-
-    /**
      * @throws Exception
      */
     @Test
     public void testGetFromStream() throws Exception {
-        final String path = ClassUtil.getPackageName(this.getClass()).replaceAll("\\.", "/") + "/aaa.html";
+        final String path = getClass().getPackageName().replaceAll("\\.", "/") + "/aaa.html";
         final String contentType = MimeTypeUtil.guessContentType(path);
         assertEquals("text/html", contentType);
     }
@@ -54,7 +47,7 @@ public class MimeTypeUtilTest {
      */
     @Test
     public void testGetFromStream_gif() throws Exception {
-        final String path = ClassUtil.getPackageName(this.getClass()).replaceAll("\\.", "/") + "/ccc.gif";
+        final String path = getClass().getPackageName().replaceAll("\\.", "/") + "/ccc.gif";
         final String contentType = MimeTypeUtil.guessContentType(path);
         assertEquals("image/gif", contentType);
     }
@@ -64,7 +57,7 @@ public class MimeTypeUtilTest {
      */
     @Test
     public void testGetFromPath() throws Exception {
-        final String path = ClassUtil.getPackageName(this.getClass()).replaceAll("\\.", "/") + "/bbb.html";
+        final String path = getClass().getPackageName().replaceAll("\\.", "/") + "/bbb.html";
         final String s = URLConnection.guessContentTypeFromStream(ResourceUtil.getResourceAsStream(path));
         assertNull(s);
         final String contentType = MimeTypeUtil.guessContentType(path);
@@ -77,9 +70,8 @@ public class MimeTypeUtilTest {
      */
     @Test
     public void testGuessContentType() {
-        exception.expect(EmptyArgumentException.class);
-        exception.expectMessage(is("[ECL0010]argument[path] is null or empty string."));
-        MimeTypeUtil.guessContentType(null);
+        final EmptyArgumentException e = assertThrows(EmptyArgumentException.class, () -> MimeTypeUtil.guessContentType(null));
+        assertThat(e.getMessage(), is("[ECL0010]argument[path] is null or empty string."));
     }
 
 }

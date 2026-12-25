@@ -179,7 +179,8 @@ public abstract class FieldUtil {
             throw new ClIllegalArgumentException("field", "ECL0094",
                     asArray(clazz.getName(), clazz.getClassLoader(), fieldClass.getName(), fieldClass.getClassLoader(), field.getName(),
                             valueClass == null ? null : valueClass.getName(), valueClass == null ? null : valueClass.getClassLoader(),
-                            value, targetClass == null ? null : targetClass.getName(),
+                            // As a String: MessageFormat would localize and round a number.
+                            String.valueOf(value), targetClass == null ? null : targetClass.getName(),
                             targetClass == null ? null : targetClass.getClassLoader()),
                     e);
         }

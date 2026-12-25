@@ -32,5 +32,34 @@ public class LocaleUtilTest extends TestCase {
         assertEquals("1", LocaleUtil.getDefault(), LocaleUtil.getLocale(null));
         assertEquals("2", Locale.JAPANESE, LocaleUtil.getLocale("ja"));
         assertEquals("3", Locale.JAPAN, LocaleUtil.getLocale("ja_JP"));
+        assertEquals("4", Locale.of("ja", "JP", "osaka"), LocaleUtil.getLocale("ja_JP_osaka"));
+        assertEquals("5", Locale.ENGLISH, LocaleUtil.getLocale(""));
+    }
+
+    /**
+     * @throws Exception
+     */
+    public void testGetDefault() throws Exception {
+        assertEquals(Locale.ENGLISH, LocaleUtil.getDefault());
+
+        LocaleUtil.setDefault(() -> Locale.FRANCE);
+        assertEquals(Locale.FRANCE, LocaleUtil.getDefault());
+        assertEquals(Locale.FRANCE, LocaleUtil.getLocale(null));
+
+        LocaleUtil.setDefault(null);
+        assertEquals(Locale.ENGLISH, LocaleUtil.getDefault());
+    }
+
+    /**
+     * @throws Exception
+     */
+    public void testGetDefault_supplierReturnsNull() throws Exception {
+        LocaleUtil.setDefault(() -> null);
+        assertEquals(Locale.ENGLISH, LocaleUtil.getDefault());
+    }
+
+    @Override
+    protected void tearDown() throws Exception {
+        LocaleUtil.setDefault(null);
     }
 }

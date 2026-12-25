@@ -16,13 +16,14 @@
 package org.codelibs.core.beans.util;
 
 import static org.codelibs.core.collection.ArrayUtil.isEmpty;
-import static org.codelibs.core.collection.CollectionsUtil.newArrayList;
-import static org.codelibs.core.collection.CollectionsUtil.newHashMap;
 import static org.codelibs.core.lang.ClassIterator.iterable;
 import static org.codelibs.core.misc.AssertionUtil.assertArgumentNotEmpty;
 import static org.codelibs.core.misc.AssertionUtil.assertArgumentNotNull;
 
 import java.sql.Time;
+import java.sql.Timestamp;
+import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -36,6 +37,8 @@ import org.codelibs.core.convert.DateConversionUtil;
 import org.codelibs.core.convert.TimeConversionUtil;
 import org.codelibs.core.convert.TimestampConversionUtil;
 import org.codelibs.core.exception.ConverterRuntimeException;
+import org.codelibs.core.exception.ParseRuntimeException;
+import org.codelibs.core.lang.ClassUtil;
 
 /**
  * Options to specify when copying JavaBeans or {@link Map} using {@link BeanUtil}.
@@ -53,27 +56,31 @@ public class CopyOptions {
     /**
      * Default converter for dates.
      */
-    protected static final Converter DEFAULT_DATE_CONVERTER = new DateConverter(DateConversionUtil.getMediumPattern());
+    protected static final Converter DEFAULT_DATE_CONVERTER = new SqlDateConverter(DateConversionUtil.getMediumPattern());
 
     /**
      * Default converter for time.
      */
-    protected static final Converter DEFAULT_TIME_CONVERTER = new DateConverter(TimeConversionUtil.getMediumPattern());
+    protected static final Converter DEFAULT_TIME_CONVERTER = new DefaultTimeConverter(TimeConversionUtil.getMediumPattern());
 
     /**
      * Default converter for timestamps.
      */
-    protected static final Converter DEFAULT_TIMESTAMP_CONVERTER = new DateConverter(TimestampConversionUtil.getMediumPattern());
+    protected static final Converter DEFAULT_TIMESTAMP_CONVERTER =
+            new DefaultTimestampConverter(TimestampConversionUtil.getMediumPattern());
+
+    // the default for java.util.Date, which unlike a java.sql value is read in the time zone of the library
+    private static final Converter DEFAULT_UTIL_DATE_CONVERTER = new DefaultUtilDateConverter(TimestampConversionUtil.getMediumPattern());
 
     /**
      * Array of property names to include in the operation.
      */
-    protected final List<String> includePropertyNames = newArrayList();
+    protected final List<String> includePropertyNames = new ArrayList<>();
 
     /**
      * Array of property names to exclude from the operation.
      */
-    protected final List<String> excludePropertyNames = newArrayList();
+    protected final List<String> excludePropertyNames = new ArrayList<>();
 
     /**
      * Whether to exclude properties with null values from the operation.
@@ -103,12 +110,12 @@ public class CopyOptions {
     /**
      * Converter associated with specific properties.
      */
-    protected final Map<String, Converter> converterMap = newHashMap();
+    protected final Map<String, Converter> converterMap = new HashMap<>();
 
     /**
      * Converter not associated with specific properties.
      */
-    protected final List<Converter> converters = newArrayList();
+    protected final List<Converter> converters = new ArrayList<>();
 
     /**
      * Adds property names to include in the operation.
@@ -284,7 +291,7 @@ public class CopyOptions {
     public CopyOptions dateConverter(final String pattern, final CharSequence... propertyNames) {
         assertArgumentNotEmpty("pattern", pattern);
 
-        return converter(new DateConverter(pattern), propertyNames);
+        return converter(new TargetTypeDateConverter(pattern), propertyNames);
     }
 
     /**
@@ -359,7 +366,7 @@ public class CopyOptions {
      * @return A {@literal List} of {@literal String}
      */
     protected static List<String> toStringList(final CharSequence[] array) {
-        final List<String> list = newArrayList(array.length);
+        final List<String> list = new ArrayList<>(array.length);
         for (final CharSequence element : array) {
             list.add(element.toString());
         }
@@ -480,11 +487,20 @@ public class CopyOptions {
             if (targetClass == null) {
                 return value;
             }
-            for (final Class<?> clazz : iterable(targetClass, false)) {
-                converter = findConverter(clazz);
-                if (converter != null) {
-                    break;
+            if (targetClass.isInterface()) {
+                // ClassIterator does not accept interfaces
+                converter = findConverter(targetClass);
+            } else {
+                for (final Class<?> clazz : iterable(targetClass, false)) {
+                    converter = findConverter(clazz);
+                    if (converter != null) {
+                        break;
+                    }
                 }
+            }
+            if (converter == null && targetClass.isPrimitive()) {
+                // a converter for the wrapper type also applies to the primitive type
+                converter = findConverter(ClassUtil.getWrapperClassIfPrimitive(targetClass));
             }
             if (converter == null && destPropertyClass != null) {
                 converter = findDefaultConverter(targetClass);
@@ -495,10 +511,17 @@ public class CopyOptions {
         }
         try {
             if (value.getClass() == String.class) {
-                return converter.getAsObject((String) value);
+                final Object converted = converter instanceof final TargetTypeDateConverter dateConverter
+                        ? dateConverter.getAsObject((String) value, destPropertyClass)
+                        : converter.getAsObject((String) value);
+                // a String property keeps its value instead of taking the toString() of a converted date or number
+                if (destPropertyClass == String.class && converted != null && !(converted instanceof String)) {
+                    return value;
+                }
+                return converted;
             }
             return converter.getAsString(value);
-        } catch (final Throwable cause) {
+        } catch (final RuntimeException cause) {
             throw new ConverterRuntimeException(destPropertyName, value, cause);
         }
     }
@@ -533,10 +556,89 @@ public class CopyOptions {
         if (clazz == Time.class) {
             return DEFAULT_TIME_CONVERTER;
         }
-        if (java.util.Date.class.isAssignableFrom(clazz)) {
+        if (Timestamp.class.isAssignableFrom(clazz)) {
             return DEFAULT_TIMESTAMP_CONVERTER;
         }
+        if (java.util.Date.class.isAssignableFrom(clazz)) {
+            return DEFAULT_UTIL_DATE_CONVERTER;
+        }
         return null;
+    }
+
+    /** The default converter for time, which also accepts the formats that a {@link Time} property accepts */
+    private static final class DefaultTimeConverter extends DateConverter {
+
+        private DefaultTimeConverter(final String pattern) {
+            super(pattern);
+        }
+
+        @Override
+        public Object getAsObject(final String value) {
+            try {
+                return TimeConversionUtil.toSqlTime(value, pattern);
+            } catch (final ParseRuntimeException e) {
+                return DateConversionUtil.toSqlDate(value, pattern); // a date without a time of day
+            }
+        }
+
+    }
+
+    /** The default converter for timestamps, which also accepts the formats that a timestamp property accepts */
+    private static final class DefaultTimestampConverter extends DateConverter {
+
+        private DefaultTimestampConverter(final String pattern) {
+            super(pattern);
+        }
+
+        @Override
+        public Object getAsObject(final String value) {
+            try {
+                return TimestampConversionUtil.toSqlTimestamp(value, pattern);
+            } catch (final ParseRuntimeException e) {
+                return DateConversionUtil.toSqlDate(value, pattern); // a date without a time of day
+            }
+        }
+
+    }
+
+    /** The default converter for {@link java.util.Date}, which also accepts the formats of a date and time */
+    private static final class DefaultUtilDateConverter extends DateConverter {
+
+        private DefaultUtilDateConverter(final String pattern) {
+            super(pattern);
+        }
+
+        @Override
+        public Object getAsObject(final String value) {
+            try {
+                return TimestampConversionUtil.toDate(value, pattern);
+            } catch (final ParseRuntimeException e) {
+                return super.getAsObject(value); // a date without a time of day
+            }
+        }
+
+    }
+
+    /** The converter of {@code dateConverter}, which reads a value for a java.sql property as that type is read */
+    private static final class TargetTypeDateConverter extends DateConverter {
+
+        private TargetTypeDateConverter(final String pattern) {
+            super(pattern);
+        }
+
+        private Object getAsObject(final String value, final Class<?> targetClass) {
+            if (targetClass == java.sql.Date.class) {
+                return new SqlDateConverter(pattern).getAsObject(value);
+            }
+            if (targetClass == Time.class) {
+                return new DefaultTimeConverter(pattern).getAsObject(value);
+            }
+            if (targetClass == Timestamp.class) {
+                return new DefaultTimestampConverter(pattern).getAsObject(value);
+            }
+            return getAsObject(value);
+        }
+
     }
 
 }

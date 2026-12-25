@@ -17,7 +17,9 @@ package org.codelibs.core.beans.converter;
 
 import static org.hamcrest.CoreMatchers.is;
 import static org.hamcrest.CoreMatchers.not;
-import static org.junit.Assert.assertThat;
+import static org.hamcrest.MatcherAssert.assertThat;
+
+import java.util.Locale;
 
 import org.junit.Test;
 
@@ -33,7 +35,7 @@ public class SqlDateConverterTest {
     public void testGetAsObjectAndGetAsString() throws Exception {
         final SqlDateConverter converter = new SqlDateConverter("yyyy/MM/dd");
         final java.sql.Date result = (java.sql.Date) converter.getAsObject("2008/01/16");
-        System.out.println(result);
+        assertThat(result, is(java.sql.Date.valueOf("2008-01-16")));
         assertThat(converter.getAsString(result), is("2008/01/16"));
     }
 
@@ -45,6 +47,22 @@ public class SqlDateConverterTest {
         final SqlDateConverter converter = new SqlDateConverter("yyyy/MM/dd");
         assertThat(converter.isTarget(java.sql.Date.class), is(true));
         assertThat(converter.isTarget(java.util.Date.class), is(not(true)));
+    }
+
+    /**
+     * A pattern with text fields must be formatted with the locale that is used to parse it.
+     */
+    @Test
+    public void testRoundTripOnOtherJvmLocale() {
+        final Locale jvmLocale = Locale.getDefault();
+        try {
+            Locale.setDefault(Locale.JAPAN);
+            final SqlDateConverter converter = new SqlDateConverter("d MMM yyyy");
+            final java.sql.Date value = java.sql.Date.valueOf("2020-01-02");
+            assertThat(converter.getAsObject(converter.getAsString(value)), is((Object) value));
+        } finally {
+            Locale.setDefault(jvmLocale);
+        }
     }
 
 }

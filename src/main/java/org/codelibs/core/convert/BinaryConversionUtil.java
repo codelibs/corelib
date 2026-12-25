@@ -34,6 +34,11 @@ public abstract class BinaryConversionUtil {
 
     /**
      * Converts to a {@literal byte} array.
+     * <p>
+     * A string is converted to its UTF-8 bytes. This is not the reverse of
+     * {@link StringConversionUtil#toString(Object, String)}, which writes a {@literal byte} array as Base64; to decode that, use
+     * {@link org.codelibs.core.misc.Base64Util#decode(String)}.
+     * </p>
      *
      * @param o
      *            The object to convert

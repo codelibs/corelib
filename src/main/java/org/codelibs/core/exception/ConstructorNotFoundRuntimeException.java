@@ -36,6 +36,7 @@ public class ConstructorNotFoundRuntimeException extends ClRuntimeException {
     /**
      * The method arguments.
      */
+    @SuppressWarnings("serial") // serializable as long as the arguments are
     private final Object[] methodArgs;
 
     /**

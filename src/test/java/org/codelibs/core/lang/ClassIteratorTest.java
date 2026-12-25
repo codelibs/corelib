@@ -18,7 +18,7 @@ package org.codelibs.core.lang;
 import static org.codelibs.core.TestUtil.sameClass;
 import static org.hamcrest.CoreMatchers.is;
 import static org.hamcrest.CoreMatchers.not;
-import static org.junit.Assert.assertThat;
+import static org.hamcrest.MatcherAssert.assertThat;
 
 import org.codelibs.core.exception.ClIllegalArgumentException;
 import org.junit.Test;

@@ -15,6 +15,8 @@
  */
 package org.codelibs.core.text;
 
+import java.util.HexFormat;
+
 /**
  * JSON utilities.
  *
@@ -40,23 +42,26 @@ public class JsonUtil {
             return null;
         }
 
-        char c;
         final int len = value.length();
         final StringBuilder buf = new StringBuilder(len * 2);
 
         for (int i = 0; i < len; i++) {
-            c = value.charAt(i);
-            String escaped = switch (c) {
-            case '\\', '"' -> "\\" + c;
-            case '/' -> "\\/";
-            case '\b' -> "\\b";
-            case '\t' -> "\\t";
-            case '\n' -> "\\n";
-            case '\f' -> "\\f";
-            case '\r' -> "\\r";
-            default -> c < ' ' ? "\\u" + "0".repeat(4 - Integer.toHexString(c).length()) + Integer.toHexString(c) : String.valueOf(c);
-            };
-            buf.append(escaped);
+            final char c = value.charAt(i);
+            switch (c) {
+            case '\\', '"', '/' -> buf.append('\\').append(c);
+            case '\b' -> buf.append("\\b");
+            case '\t' -> buf.append("\\t");
+            case '\n' -> buf.append("\\n");
+            case '\f' -> buf.append("\\f");
+            case '\r' -> buf.append("\\r");
+            default -> {
+                if (c < ' ') {
+                    buf.append("\\u").append(HexFormat.of().toHexDigits(c));
+                } else {
+                    buf.append(c);
+                }
+            }
+            }
         }
         return buf.toString();
     }

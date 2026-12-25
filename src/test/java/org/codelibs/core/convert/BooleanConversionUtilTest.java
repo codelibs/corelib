@@ -15,6 +15,8 @@
  */
 package org.codelibs.core.convert;
 
+import java.math.BigDecimal;
+
 import junit.framework.TestCase;
 
 /**
@@ -35,5 +37,19 @@ public class BooleanConversionUtilTest extends TestCase {
         assertEquals("6", Boolean.TRUE, BooleanConversionUtil.toBoolean("true"));
         assertEquals("7", Boolean.FALSE, BooleanConversionUtil.toBoolean("false"));
         assertEquals("8", Boolean.TRUE, BooleanConversionUtil.toBoolean("fase")); // typo
+    }
+
+    public void testToBooleanForEmptyString() throws Exception {
+        assertNull(BooleanConversionUtil.toBoolean(""));
+        assertFalse(BooleanConversionUtil.toPrimitiveBoolean(""));
+        assertFalse(BooleanConversionUtil.toPrimitiveBoolean(null));
+    }
+
+    public void testToBooleanForNumber() throws Exception {
+        assertEquals(Boolean.TRUE, BooleanConversionUtil.toBoolean(0.5d));
+        assertEquals(Boolean.TRUE, BooleanConversionUtil.toBoolean(new BigDecimal("0.1")));
+        assertEquals(Boolean.TRUE, BooleanConversionUtil.toBoolean(4294967296L));
+        assertEquals(Boolean.FALSE, BooleanConversionUtil.toBoolean(0.0d));
+        assertEquals(Boolean.FALSE, BooleanConversionUtil.toBoolean(Double.NaN));
     }
 }

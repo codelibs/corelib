@@ -23,7 +23,9 @@ import static org.codelibs.core.convert.TemporalConversionUtil.toOffsetDateTime;
 import static org.codelibs.core.convert.TemporalConversionUtil.toZonedDateTime;
 import static org.hamcrest.CoreMatchers.is;
 import static org.hamcrest.CoreMatchers.nullValue;
-import static org.junit.Assert.assertThat;
+import static org.hamcrest.CoreMatchers.instanceOf;
+import static org.hamcrest.MatcherAssert.assertThat;
+import static org.junit.Assert.assertThrows;
 
 import java.sql.Timestamp;
 import java.time.Instant;
@@ -34,17 +36,33 @@ import java.time.OffsetDateTime;
 import java.time.ZoneId;
 import java.time.ZoneOffset;
 import java.time.ZonedDateTime;
+import java.time.format.DateTimeParseException;
 import java.util.Calendar;
 import java.util.Date;
+import java.util.TimeZone;
 
 import org.codelibs.core.exception.NullArgumentException;
 import org.codelibs.core.exception.ParseRuntimeException;
+import org.codelibs.core.misc.TimeZoneUtil;
+import org.junit.After;
+import org.junit.Before;
 import org.junit.Test;
 
 /**
  * @author shinsuke
  */
 public class TemporalConversionUtilTest {
+
+    @After
+    public void resetTimeZone() {
+        TimeZoneUtil.setDefault(null);
+    }
+
+    @Before
+    public void useJvmTimeZone() {
+        // the expected values of these tests are in the time zone of the JVM
+        TimeZoneUtil.setDefault(TimeZone::getDefault);
+    }
 
     /** Fixed reference instant used across the tests: 2010-09-07T06:05:04Z. */
     private static final Instant INSTANT = Instant.parse("2010-09-07T06:05:04Z");
@@ -493,4 +511,54 @@ public class TemporalConversionUtilTest {
         toZonedDateTime("invalid", UTC);
     }
 
+    // -----------------------------------------------------------------
+    // java.time sources
+    // -----------------------------------------------------------------
+
+    private static final ZonedDateTime ZONED = ZonedDateTime.of(2010, 9, 7, 6, 5, 4, 0, ZoneId.of("Asia/Tokyo"));
+
+    private static final OffsetDateTime OFFSET = ZONED.toOffsetDateTime();
+
+    @Test
+    public void testFromZonedDateTime() throws Exception {
+        assertThat(toInstant(ZONED), is(ZONED.toInstant()));
+        assertThat(toLocalDate(ZONED, UTC), is(LocalDate.of(2010, 9, 6)));
+        assertThat(toLocalTime(ZONED, UTC), is(LocalTime.of(21, 5, 4)));
+        assertThat(toLocalDateTime(ZONED, UTC), is(LocalDateTime.of(2010, 9, 6, 21, 5, 4)));
+        // the offset of the source is kept
+        assertThat(toOffsetDateTime(ZONED, UTC), is(OFFSET));
+    }
+
+    @Test
+    public void testFromOffsetDateTime() throws Exception {
+        assertThat(toInstant(OFFSET), is(OFFSET.toInstant()));
+        assertThat(toLocalDate(OFFSET, UTC), is(LocalDate.of(2010, 9, 6)));
+        assertThat(toLocalTime(OFFSET, UTC), is(LocalTime.of(21, 5, 4)));
+        assertThat(toLocalDateTime(OFFSET, UTC), is(LocalDateTime.of(2010, 9, 6, 21, 5, 4)));
+        // the offset of the source is kept
+        assertThat(toZonedDateTime(OFFSET, UTC), is(OFFSET.toZonedDateTime()));
+    }
+
+    @Test
+    public void testFromLocalTypes() throws Exception {
+        final LocalDateTime dateTime = LocalDateTime.of(2010, 9, 7, 6, 5, 4);
+        assertThat(toLocalDate(dateTime, UTC), is(LocalDate.of(2010, 9, 7)));
+        assertThat(toLocalTime(dateTime, UTC), is(LocalTime.of(6, 5, 4)));
+        assertThat(toLocalDateTime(LocalDate.of(2010, 9, 7), UTC), is(LocalDateTime.of(2010, 9, 7, 0, 0)));
+    }
+
+    @Test
+    public void testParseFailureKeepsCause() throws Exception {
+        assertCause(() -> toLocalDate("invalid", UTC));
+        assertCause(() -> toLocalDateTime("invalid", UTC));
+        assertCause(() -> toLocalTime("invalid", UTC));
+        assertCause(() -> toInstant("invalid"));
+        assertCause(() -> toOffsetDateTime("invalid", UTC));
+        assertCause(() -> toZonedDateTime("invalid", UTC));
+    }
+
+    private static void assertCause(final org.junit.function.ThrowingRunnable runnable) {
+        final ParseRuntimeException e = assertThrows(ParseRuntimeException.class, runnable);
+        assertThat(e.getCause(), is(instanceOf(DateTimeParseException.class)));
+    }
 }

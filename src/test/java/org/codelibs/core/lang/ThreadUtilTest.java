@@ -15,33 +15,58 @@
  */
 package org.codelibs.core.lang;
 
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
 
+import org.codelibs.core.exception.InterruptedRuntimeException;
+import org.junit.After;
 import org.junit.Test;
 
 /**
- * @author shinsuke
- *
+ * The tests interrupt the current thread first, so that nothing really waits.
  */
 public class ThreadUtilTest {
 
     /**
-     * @throws Exception
+     * Does not leave the interrupt status to the other tests.
      */
-    @Test
-    public void test_sleep() throws Exception {
-        ThreadUtil.sleep(1L);
-        assertTrue(true);
-        ThreadUtil.sleepQuietly(1L);
+    @After
+    public void tearDown() {
+        Thread.interrupted();
     }
 
     /**
-     * @throws Exception
+     *
      */
     @Test
-    public void test_sleepQuietly() throws Exception {
-        ThreadUtil.sleepQuietly(1L);
-        assertTrue(true);
+    public void test_sleep() {
+        Thread.currentThread().interrupt();
+        assertThrows(InterruptedRuntimeException.class, () -> ThreadUtil.sleep(1000L));
+        assertFalse(Thread.currentThread().isInterrupted());
+    }
+
+    /**
+     *
+     */
+    @Test
+    public void test_sleepQuietly() {
+        Thread.currentThread().interrupt();
+        ThreadUtil.sleepQuietly(1000L);
+        assertFalse(Thread.currentThread().isInterrupted());
+    }
+
+    /**
+     * Nothing is done for zero and negative values, so the interrupt status is kept.
+     */
+    @Test
+    public void test_sleep_notPositive() {
+        Thread.currentThread().interrupt();
+        ThreadUtil.sleep(0L);
+        ThreadUtil.sleep(-1L);
+        ThreadUtil.sleepQuietly(0L);
+        ThreadUtil.sleepQuietly(-1L);
+        assertTrue(Thread.currentThread().isInterrupted());
     }
 
 }

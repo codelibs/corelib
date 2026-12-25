@@ -16,7 +16,6 @@
 package org.codelibs.core.net;
 
 import static org.codelibs.core.collection.ArrayUtil.asArray;
-import static org.codelibs.core.collection.CollectionsUtil.newHashMap;
 import static org.codelibs.core.misc.AssertionUtil.assertArgumentNotEmpty;
 import static org.codelibs.core.misc.AssertionUtil.assertArgumentNotNull;
 
@@ -28,6 +27,9 @@ import java.net.URL;
 import java.net.URLConnection;
 import java.net.URLDecoder;
 import java.net.URLEncoder;
+import java.nio.charset.Charset;
+import java.nio.charset.StandardCharsets;
+import java.util.HashMap;
 import java.util.Map;
 
 import org.codelibs.core.exception.ClRuntimeException;
@@ -47,7 +49,7 @@ public abstract class URLUtil {
     }
 
     /** Map for normalizing protocols */
-    protected static final Map<String, String> CANONICAL_PROTOCOLS = newHashMap();
+    protected static final Map<String, String> CANONICAL_PROTOCOLS = new HashMap<>();
     static {
         CANONICAL_PROTOCOLS.put("wsjar", "jar"); // Proprietary protocol used by WebSphere for jar files
         CANONICAL_PROTOCOLS.put("vfsfile", "file"); // Proprietary protocol used by JBossAS5 for file system
@@ -93,11 +95,17 @@ public abstract class URLUtil {
 
     /**
      * Creates a <code>URL</code> object from its string representation.
+     * <p>
+     * The string is parsed leniently, as by the {@code URL} constructor (e.g. spaces are accepted). For untrusted or
+     * strictly formed input, prefer {@link java.net.URI#toURL()}.
+     * </p>
      *
      * @param spec
      *            A string to be parsed as a <code>URL</code>. Must not be {@literal null} or empty.
      * @return A <code>URL</code> object.
      */
+    // URI cannot replace the constructor: it rejects spaces, which callers in this library pass
+    @SuppressWarnings("deprecation")
     public static URL create(final String spec) {
         assertArgumentNotEmpty("spec", spec);
 
@@ -110,6 +118,10 @@ public abstract class URLUtil {
 
     /**
      * Creates a <code>URL</code> by parsing the specified spec within the specified context.
+     * <p>
+     * The spec is parsed leniently, as by the {@code URL} constructor (e.g. spaces are accepted). For untrusted or
+     * strictly formed input, prefer {@link java.net.URI#toURL()}.
+     * </p>
      *
      * @param context
      *            The context in which to parse the spec. Must not be {@literal null}.
@@ -117,6 +129,8 @@ public abstract class URLUtil {
      *            A string to be parsed as a <code>URL</code>. Must not be {@literal null} or empty.
      * @return A <code>URL</code>.
      */
+    // URI cannot replace the constructor: it cannot resolve against an opaque URI such as jar:
+    @SuppressWarnings("deprecation")
     public static URL create(final URL context, final String spec) {
         assertArgumentNotNull("context", context);
         assertArgumentNotEmpty("spec", spec);
@@ -137,7 +151,10 @@ public abstract class URLUtil {
      * @param enc
      *            The encoding scheme. Must not be {@literal null} or empty.
      * @return The string encoded in <code>application/x-www-form-urlencoded</code> format.
+     * @deprecated Use {@link URLEncoder#encode(String, Charset)}, which throws no checked exception and also accepts an
+     *             empty string.
      */
+    @Deprecated(since = "0.8.0", forRemoval = false)
     public static String encode(final String s, final String enc) {
         assertArgumentNotEmpty("s", s);
         assertArgumentNotEmpty("enc", enc);
@@ -158,7 +175,10 @@ public abstract class URLUtil {
      * @param enc
      *            The encoding scheme. Must not be {@literal null} or empty.
      * @return The decoded string.
+     * @deprecated Use {@link URLDecoder#decode(String, Charset)}, which throws no checked exception and also accepts an
+     *             empty string.
      */
+    @Deprecated(since = "0.8.0", forRemoval = false)
     public static String decode(final String s, final String enc) {
         assertArgumentNotEmpty("s", s);
         assertArgumentNotEmpty("enc", enc);
@@ -200,7 +220,7 @@ public abstract class URLUtil {
         try {
             // A '+' in a URL path is a literal '+', but URLDecoder would decode it to a
             // space. Pre-encode it as %2B so that a literal '+' in the path is preserved.
-            final String path = URLDecoder.decode(fileUrl.getPath().replace("+", "%2B"), "UTF-8");
+            final String path = URLDecoder.decode(fileUrl.getPath().replace("+", "%2B"), StandardCharsets.UTF_8);
             return new File(path).getAbsoluteFile();
         } catch (final Exception e) {
             throw new ClRuntimeException("ECL0091", asArray(fileUrl), e);

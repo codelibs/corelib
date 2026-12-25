@@ -18,26 +18,20 @@ package org.codelibs.core.collection;
 import static org.hamcrest.CoreMatchers.equalTo;
 import static org.hamcrest.CoreMatchers.is;
 import static org.hamcrest.CoreMatchers.not;
-import static org.junit.Assert.assertThat;
+import static org.hamcrest.MatcherAssert.assertThat;
+import static org.junit.Assert.assertThrows;
 
 import java.util.NoSuchElementException;
 
 import org.codelibs.core.exception.ClUnsupportedOperationException;
-import org.junit.Rule;
 import org.junit.Test;
-import org.junit.rules.ExpectedException;
 
 /**
  * @author shot
  * @author manhole
  */
+@SuppressWarnings("deprecation")
 public class ArrayIteratorTest {
-
-    /**
-     * @see org.junit.rules.ExpectedException
-     */
-    @Rule
-    public ExpectedException exception = ExpectedException.none();
 
     /**
      *
@@ -55,12 +49,11 @@ public class ArrayIteratorTest {
      */
     @Test
     public void testNoSuchElement() {
-        exception.expect(NoSuchElementException.class);
-        exception.expectMessage(is("index=2"));
         final ArrayIterator<Integer> itr = new ArrayIterator<Integer>(new Integer[] { 1, 2 });
         itr.next();
         itr.next();
-        itr.next();
+        final NoSuchElementException e = assertThrows(NoSuchElementException.class, () -> itr.next());
+        assertThat(e.getMessage(), is("index=2"));
     }
 
     /**
@@ -81,10 +74,9 @@ public class ArrayIteratorTest {
      */
     @Test
     public void testRemove() throws Exception {
-        exception.expect(ClUnsupportedOperationException.class);
-        exception.expectMessage(is("remove"));
         final ArrayIterator<String> itr = new ArrayIterator<String>("1", "2");
-        itr.remove();
+        final ClUnsupportedOperationException e = assertThrows(ClUnsupportedOperationException.class, () -> itr.remove());
+        assertThat(e.getMessage(), is("remove"));
     }
 
 }

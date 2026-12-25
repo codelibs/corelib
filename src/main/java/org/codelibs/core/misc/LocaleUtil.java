@@ -33,51 +33,48 @@ public abstract class LocaleUtil {
 
     /**
      * Returns a {@link Locale}.
+     * <p>
+     * The accepted format is {@code language[_country[_variant]]}, with underscores as separators. Other formats are not
+     * interpreted; use {@link Locale#forLanguageTag(String)} for BCP 47 tags such as {@code en-US}.
+     * </p>
      *
      * @param localeStr
      *            A string representing the locale
-     * @return {@link Locale}
+     * @return {@link Locale}, or the {@linkplain #getDefault() default locale} if the string is {@code null} or empty
      */
     public static Locale getLocale(final String localeStr) {
         if (localeStr == null || localeStr.isEmpty()) {
             return LocaleUtil.getDefault();
         }
 
-        // Use Java's built-in locale parsing which handles various formats
-        // including language, language_country, and language_country_variant
         final String[] parts = localeStr.split("_", 3);
 
-        switch (parts.length) {
-        case 1:
-            return Locale.of(parts[0]);
-        case 2:
-            return Locale.of(parts[0], parts[1]);
-        case 3:
-            return Locale.of(parts[0], parts[1], parts[2]);
-        default:
-            return LocaleUtil.getDefault();
-        }
+        return switch (parts.length) {
+        case 1 -> Locale.of(parts[0]);
+        case 2 -> Locale.of(parts[0], parts[1]);
+        default -> Locale.of(parts[0], parts[1], parts[2]);
+        };
     }
 
     private static volatile Supplier<Locale> defaultLocaleSupplier;
 
     /**
-     * Returns the default locale.
+     * Returns the default locale of this library. This is not {@link Locale#getDefault()}: it is {@link Locale#ENGLISH}
+     * unless a supplier set by {@link #setDefault(Supplier)} returns another locale.
      *
-     * @return the default locale
+     * @return the default locale, never {@code null}
      */
     public static Locale getDefault() {
-        if (defaultLocaleSupplier != null) {
-            return defaultLocaleSupplier.get();
-        }
-        return Locale.ENGLISH;
+        final Supplier<Locale> supplier = defaultLocaleSupplier; // read once, it can be changed meanwhile
+        final Locale locale = supplier == null ? null : supplier.get();
+        return locale == null ? Locale.ENGLISH : locale;
     }
 
     /**
      * Sets the default locale supplier.
      *
      * @param localeSupplier
-     *            the supplier for the default locale
+     *            the supplier for the default locale, or {@code null} to reset it to {@link Locale#ENGLISH}
      */
     public static void setDefault(final Supplier<Locale> localeSupplier) {
         defaultLocaleSupplier = localeSupplier;

@@ -26,6 +26,12 @@ import java.lang.reflect.Type;
 import java.lang.reflect.TypeVariable;
 import java.sql.Time;
 import java.sql.Timestamp;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.LocalTime;
+import java.time.OffsetDateTime;
+import java.time.ZonedDateTime;
 import java.util.Collection;
 import java.util.Map;
 
@@ -37,6 +43,7 @@ import org.codelibs.core.convert.BooleanConversionUtil;
 import org.codelibs.core.convert.CalendarConversionUtil;
 import org.codelibs.core.convert.DateConversionUtil;
 import org.codelibs.core.convert.NumberConversionUtil;
+import org.codelibs.core.convert.TemporalConversionUtil;
 import org.codelibs.core.convert.TimeConversionUtil;
 import org.codelibs.core.convert.TimestampConversionUtil;
 import org.codelibs.core.exception.BeanMethodSetAccessibleFailureException;
@@ -114,6 +121,7 @@ public class PropertyDescImpl implements PropertyDesc {
      * @param beanDesc
      *            The {@link BeanDesc}. Must not be {@literal null}.
      */
+    @SuppressWarnings("this-escape")
     public PropertyDescImpl(final String propertyName, final Class<?> propertyType, final Method readMethod, final Method writeMethod,
             final Field field, final BeanDesc beanDesc) {
         assertArgumentNotEmpty("propertyName", propertyName);
@@ -122,10 +130,10 @@ public class PropertyDescImpl implements PropertyDesc {
 
         this.propertyName = propertyName;
         this.propertyType = propertyType;
+        this.beanDesc = beanDesc; // used by the methods below to report a failure
         setReadMethod(readMethod);
         setWriteMethod(writeMethod);
         setField(field);
-        this.beanDesc = beanDesc;
         setupStringConstructor();
         setupValueOfMethod();
         setUpParameterizedClassDesc();
@@ -224,7 +232,8 @@ public class PropertyDescImpl implements PropertyDesc {
     }
 
     private void setMethodAccessible(Method method) {
-        if (isExceptPrivateAccessible(method)) {
+        // Lasta Di does not need private access to the classes of the JDK
+        if (BeanDescImpl.isJdkClass(method.getDeclaringClass())) {
             return;
         }
         try {
@@ -234,29 +243,25 @@ public class PropertyDescImpl implements PropertyDesc {
         }
     }
 
-    private boolean isExceptPrivateAccessible(Method method) {
-        // to avoid warning of JDK-internal access at Java11
-        // Lasta Di does not need private access to the classes
-        final String fqcn = method.getDeclaringClass().getName();
-        return fqcn.startsWith("java.") || fqcn.startsWith("jdk.") || fqcn.startsWith("com.sun.") || fqcn.startsWith("sun.");
-    }
-
     @Override
     public Field getField() {
         return field;
     }
 
     /**
-     * Sets the public field recognized as a property.
+     * Sets the instance field with the property name. If the field is public, the property is readable, and it is writable
+     * unless the field is final.
      *
      * @param field
-     *            The public field recognized as a property.
+     *            The instance field with the property name, public or not.
      */
     public void setField(final Field field) {
         this.field = field;
         if (field != null && ModifierUtil.isPublic(field)) {
             readable = true;
-            writable = true;
+            if (!ModifierUtil.isFinal(field.getModifiers())) {
+                writable = true;
+            }
         }
     }
 
@@ -280,7 +285,7 @@ public class PropertyDescImpl implements PropertyDesc {
                 return MethodUtil.invoke(readMethod, target, EMPTY_ARGS);
             }
             return FieldUtil.get(field, target);
-        } catch (final Throwable t) {
+        } catch (final RuntimeException t) {
             throw new IllegalPropertyRuntimeException(beanDesc.getBeanClass(), propertyName, t);
         }
     }
@@ -295,21 +300,22 @@ public class PropertyDescImpl implements PropertyDesc {
             if (hasWriteMethod()) {
                 try {
                     MethodUtil.invoke(writeMethod, target, convertedValue);
-                } catch (final Throwable t) {
+                } catch (final RuntimeException t) {
                     final Class<?> clazz = writeMethod.getDeclaringClass();
                     final Class<?> valueClass = convertedValue == null ? null : convertedValue.getClass();
                     final Class<?> targetClass = target == null ? null : target.getClass();
                     throw new ClIllegalArgumentException("target", "ECL0098",
                             new Object[] { clazz.getName(), clazz.getClassLoader(), propertyType.getName(), propertyType.getClassLoader(),
                                     propertyName, valueClass == null ? null : valueClass.getName(),
-                                    valueClass == null ? null : valueClass.getClassLoader(), convertedValue,
+                                    valueClass == null ? null : valueClass.getClassLoader(), String.valueOf(convertedValue),
                                     targetClass == null ? null : targetClass.getName(),
-                                    targetClass == null ? null : targetClass.getClassLoader() }).initCause(t);
+                                    targetClass == null ? null : targetClass.getClassLoader() },
+                            t);
                 }
             } else {
                 FieldUtil.set(field, target, convertedValue);
             }
-        } catch (final Throwable t) {
+        } catch (final RuntimeException t) {
             throw new IllegalPropertyRuntimeException(beanDesc.getBeanClass(), propertyName, t);
         }
     }
@@ -336,6 +342,17 @@ public class PropertyDescImpl implements PropertyDesc {
     @SuppressWarnings("unchecked")
     @Override
     public <T> T convertIfNeed(final Object arg) {
+        if (propertyType == char.class || propertyType == Character.class) {
+            if (arg instanceof Character) {
+                return (T) arg;
+            }
+            if (arg == null || "".equals(arg)) {
+                return (T) (propertyType == char.class ? Character.valueOf('\0') : null);
+            }
+            if (arg instanceof final String s && s.length() == 1) {
+                return (T) Character.valueOf(s.charAt(0));
+            }
+        }
         if (propertyType.isPrimitive()) {
             return (T) convertPrimitiveWrapper(arg);
         } else if (Number.class.isAssignableFrom(propertyType)) {
@@ -344,9 +361,22 @@ public class PropertyDescImpl implements PropertyDesc {
             return (T) convertDate(arg);
         } else if (Boolean.class.isAssignableFrom(propertyType)) {
             return (T) BooleanConversionUtil.toBoolean(arg);
+        } else if (propertyType == LocalDate.class) {
+            return (T) TemporalConversionUtil.toLocalDate(arg);
+        } else if (propertyType == LocalDateTime.class) {
+            return (T) TemporalConversionUtil.toLocalDateTime(arg);
+        } else if (propertyType == LocalTime.class) {
+            return (T) TemporalConversionUtil.toLocalTime(arg);
+        } else if (propertyType == Instant.class) {
+            return (T) TemporalConversionUtil.toInstant(arg);
+        } else if (propertyType == OffsetDateTime.class) {
+            return (T) TemporalConversionUtil.toOffsetDateTime(arg);
+        } else if (propertyType == ZonedDateTime.class) {
+            return (T) TemporalConversionUtil.toZonedDateTime(arg);
         } else if (arg != null && arg.getClass() != String.class && String.class == propertyType) {
             return (T) arg.toString();
-        } else if (arg instanceof String && !String.class.equals(propertyType)) {
+        } else if (arg instanceof String && !String.class.equals(propertyType)
+                && (!java.util.Calendar.class.isAssignableFrom(propertyType) || stringConstructor != null)) {
             return (T) convertWithString(arg);
         } else if (java.util.Calendar.class.isAssignableFrom(propertyType)) {
             return (T) CalendarConversionUtil.toCalendar(arg);
@@ -408,11 +438,7 @@ public class PropertyDescImpl implements PropertyDesc {
         if (!Collection.class.isAssignableFrom(propertyType) || !isParameterized()) {
             return null;
         }
-        final ParameterizedClassDesc pcd = parameterizedClassDesc.getArguments()[0];
-        if (pcd == null) {
-            return null;
-        }
-        return pcd.getRawClass();
+        return ParameterizedClassDescImpl.getTypeArgumentClass(parameterizedClassDesc, Collection.class, 0);
     }
 
     @Override
@@ -420,11 +446,7 @@ public class PropertyDescImpl implements PropertyDesc {
         if (!Map.class.isAssignableFrom(propertyType) || !isParameterized()) {
             return null;
         }
-        final ParameterizedClassDesc pcd = parameterizedClassDesc.getArguments()[0];
-        if (pcd == null) {
-            return null;
-        }
-        return pcd.getRawClass();
+        return ParameterizedClassDescImpl.getTypeArgumentClass(parameterizedClassDesc, Map.class, 0);
     }
 
     @Override
@@ -432,11 +454,7 @@ public class PropertyDescImpl implements PropertyDesc {
         if (!Map.class.isAssignableFrom(propertyType) || !isParameterized()) {
             return null;
         }
-        final ParameterizedClassDesc pcd = parameterizedClassDesc.getArguments()[1];
-        if (pcd == null) {
-            return null;
-        }
-        return pcd.getRawClass();
+        return ParameterizedClassDescImpl.getTypeArgumentClass(parameterizedClassDesc, Map.class, 1);
     }
 
 }

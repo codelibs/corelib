@@ -15,8 +15,6 @@
  */
 package org.codelibs.core.convert;
 
-import java.text.SimpleDateFormat;
-
 import org.codelibs.core.lang.StringUtil;
 import org.codelibs.core.text.DecimalFormatUtil;
 
@@ -54,22 +52,15 @@ public abstract class DoubleConversionUtil {
      * @return The converted {@link Double}
      */
     public static Double toDouble(final Object o, final String pattern) {
-        if (o == null) {
-            return null;
-        } else if (o instanceof Double) {
-            return (Double) o;
-        } else if (o instanceof Number) {
-            return Double.valueOf(((Number) o).doubleValue());
-        } else if (o instanceof String) {
-            return toDouble((String) o);
-        } else if (o instanceof java.util.Date) {
-            if (pattern != null) {
-                return Double.valueOf(new SimpleDateFormat(pattern).format(o));
-            }
-            return Double.valueOf(((java.util.Date) o).getTime());
-        } else {
-            return toDouble(o.toString());
-        }
+        return switch (o) {
+        case null -> null;
+        case Double v -> v;
+        case Number n -> Double.valueOf(n.doubleValue());
+        case String s -> toDouble(s);
+        case java.util.Date d -> pattern != null ? Double.valueOf(TemporalConversionUtil.format(d, pattern)) : Double.valueOf(d.getTime());
+        case Boolean b -> b ? 1d : 0d;
+        default -> toDouble(o.toString());
+        };
     }
 
     private static Double toDouble(final String s) {
@@ -100,27 +91,8 @@ public abstract class DoubleConversionUtil {
      * @return The converted {@literal double}
      */
     public static double toPrimitiveDouble(final Object o, final String pattern) {
-        if (o == null) {
-            return 0;
-        } else if (o instanceof Number) {
-            return ((Number) o).doubleValue();
-        } else if (o instanceof String) {
-            return toPrimitiveDouble((String) o);
-        } else if (o instanceof java.util.Date) {
-            if (pattern != null) {
-                return Double.parseDouble(new SimpleDateFormat(pattern).format(o));
-            }
-            return ((java.util.Date) o).getTime();
-        } else {
-            return toPrimitiveDouble(o.toString());
-        }
-    }
-
-    private static double toPrimitiveDouble(final String s) {
-        if (StringUtil.isEmpty(s)) {
-            return 0;
-        }
-        return Double.parseDouble(DecimalFormatUtil.normalize(s));
+        final Double v = toDouble(o, pattern);
+        return v != null ? v : 0;
     }
 
 }

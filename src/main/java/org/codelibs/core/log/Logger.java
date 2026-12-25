@@ -16,11 +16,12 @@
 package org.codelibs.core.log;
 
 import static org.codelibs.core.collection.ArrayUtil.asArray;
-import static org.codelibs.core.collection.CollectionsUtil.newHashMap;
 import static org.codelibs.core.misc.AssertionUtil.assertArgumentNotEmpty;
 import static org.codelibs.core.misc.AssertionUtil.assertArgumentNotNull;
 
 import java.util.Map;
+import java.util.Objects;
+import java.util.concurrent.ConcurrentHashMap;
 
 import org.codelibs.core.exception.ClIllegalArgumentException;
 import org.codelibs.core.message.MessageFormatter;
@@ -49,14 +50,14 @@ public class Logger {
         FATAL,
     }
 
-    /** Factory for LoggerAdapter */
+    /** Map of loggers keyed by class */
+    protected static final Map<Class<?>, Logger> loggers = new ConcurrentHashMap<>();
+
+    /** Factory for LoggerAdapter. Declared after {@code loggers}, because creating it can call {@link #getLogger}. */
     protected static final LoggerAdapterFactory factory = getLoggerAdapterFactory();
 
-    /** Map of loggers keyed by class */
-    protected static final Map<Class<?>, Logger> loggers = newHashMap();
-
     /** Flag indicating initialization is complete. */
-    private static boolean initialized;
+    private static volatile boolean initialized;
 
     /** Logger adapter. */
     private final LoggerAdapter log;
@@ -68,18 +69,23 @@ public class Logger {
      *            Class to be used as the logger category. Must not be {@literal null}.
      * @return {@link Logger}
      */
-    public static synchronized Logger getLogger(final Class<?> clazz) {
+    public static Logger getLogger(final Class<?> clazz) {
         assertArgumentNotNull("clazz", clazz);
 
+        if (factory == null) {
+            // the logging backend calls back while this class is still starting it
+            return new Logger(new JulLoggerAdapter(clazz));
+        }
         if (!initialized) {
             initialize();
         }
-        Logger logger = loggers.get(clazz);
-        if (logger == null) {
-            logger = new Logger(clazz);
-            loggers.put(clazz, logger);
+        final Logger logger = loggers.get(clazz);
+        if (logger != null) {
+            return logger;
         }
-        return logger;
+        // Not computeIfAbsent(): creating an adapter can start the logging backend, which may call this method again.
+        final Logger created = new Logger(clazz);
+        return Objects.requireNonNullElse(loggers.putIfAbsent(clazz, created), created);
     }
 
     /**
@@ -94,63 +100,69 @@ public class Logger {
     public static LogMessage format(final String messageCode, final Object... args) {
         assertArgumentNotEmpty("messageCode", messageCode);
 
-        final char messageType = messageCode.charAt(0);
-        final String message = MessageFormatter.getSimpleMessage(messageCode, args);
-        switch (messageType) {
-        case 'D':
-            return new LogMessage(LogLevel.DEBUG, message);
-        case 'I':
-            return new LogMessage(LogLevel.INFO, message);
-        case 'W':
-            return new LogMessage(LogLevel.WARN, message);
-        case 'E':
-            return new LogMessage(LogLevel.ERROR, message);
-        case 'F':
-            return new LogMessage(LogLevel.FATAL, message);
-        default:
-            throw new ClIllegalArgumentException("messageCode", "ECL0009", asArray(messageCode, "messageCode : " + messageCode));
-        }
+        final LogLevel level = toLogLevel(messageCode);
+        return new LogMessage(level, MessageFormatter.getSimpleMessage(messageCode, args));
+    }
+
+    private static LogLevel toLogLevel(final String messageCode) {
+        return switch (messageCode.charAt(0)) {
+        case 'D' -> LogLevel.DEBUG;
+        case 'I' -> LogLevel.INFO;
+        case 'W' -> LogLevel.WARN;
+        case 'E' -> LogLevel.ERROR;
+        case 'F' -> LogLevel.FATAL;
+        default -> throw new ClIllegalArgumentException("messageCode", "ECL0009", asArray("messageCode", "messageCode : " + messageCode));
+        };
     }
 
     /**
      * Initializes the {@link Logger}.
      */
-    protected static synchronized void initialize() {
+    protected static void initialize() {
+        synchronized (Logger.class) {
+            if (initialized) {
+                return;
+            }
+            initialized = true;
+        }
+        // Registered outside the synchronized block, because DisposableUtil has its own lock.
         DisposableUtil.addFirst(() -> {
             initialized = false;
             loggers.clear();
             factory.releaseAll();
         });
-        initialized = true;
     }
 
     /**
      * Returns the logger adapter factory.
      * <p>
-     * Detects available logging frameworks in the following order:
-     * 1. SLF4J (if available)
-     * 2. Commons Logging (if available)
-     * 3. java.util.logging (fallback)
+     * The logging frameworks are tried in the following order:
      * </p>
+     * <ol>
+     * <li>SLF4J, if it is on the class path and has a provider</li>
+     * <li>Commons Logging, if it is on the class path and does not write through SLF4J</li>
+     * <li>java.util.logging</li>
+     * </ol>
      *
      * @return the logger adapter factory
      */
     protected static LoggerAdapterFactory getLoggerAdapterFactory() {
-        // Check for SLF4J first (most commonly used)
         if (isClassAvailable("org.slf4j.LoggerFactory")) {
             try {
-                // Dynamically create SLF4J adapter if available
-                return new JulLoggerAdapterFactory(); // For now, fallback to JUL
-                // In future: return new Slf4jLoggerAdapterFactory();
+                if (Slf4jLoggerAdapterFactory.hasProvider()) {
+                    return new Slf4jLoggerAdapterFactory();
+                }
             } catch (final Throwable ignore) {
                 // Fall through to next option
             }
         }
 
-        // Check for Commons Logging
         if (isClassAvailable("org.apache.commons.logging.LogFactory")) {
             try {
-                return new JclLoggerAdapterFactory();
+                // Commons Logging 1.3 writes through SLF4J when it can, and SLF4J without a provider drops every message.
+                if (!JclLoggerAdapterFactory.usesSlf4j()) {
+                    return new JclLoggerAdapterFactory();
+                }
             } catch (final Throwable ignore) {
                 // Fall through to next option
             }
@@ -170,7 +182,7 @@ public class Logger {
         try {
             Class.forName(className, false, Logger.class.getClassLoader());
             return true;
-        } catch (final ClassNotFoundException e) {
+        } catch (final ClassNotFoundException | LinkageError e) {
             return false;
         }
     }
@@ -183,6 +195,10 @@ public class Logger {
      */
     protected Logger(final Class<?> clazz) {
         log = factory.getLoggerAdapter(clazz);
+    }
+
+    private Logger(final LoggerAdapter adapter) {
+        log = adapter;
     }
 
     /**
@@ -344,7 +360,10 @@ public class Logger {
     public void log(final String messageCode, final Object... args) {
         assertArgumentNotEmpty("messageCode", messageCode);
 
-        log(format(messageCode, args));
+        // Build the message only when it is going to be written.
+        if (isEnabledFor(toLogLevel(messageCode))) {
+            log(format(messageCode, args));
+        }
     }
 
     /**
@@ -396,21 +415,11 @@ public class Logger {
         if (isEnabledFor(level)) {
             final String message = logMessage.getMessage();
             switch (level) {
-            case DEBUG:
-                log.debug(message, throwable);
-                break;
-            case INFO:
-                log.info(message, throwable);
-                break;
-            case WARN:
-                log.warn(message, throwable);
-                break;
-            case ERROR:
-                log.error(message, throwable);
-                break;
-            case FATAL:
-                log.fatal(message, throwable);
-                break;
+            case DEBUG -> log.debug(message, throwable);
+            case INFO -> log.info(message, throwable);
+            case WARN -> log.warn(message, throwable);
+            case ERROR -> log.error(message, throwable);
+            case FATAL -> log.fatal(message, throwable);
             }
         }
     }
@@ -423,20 +432,13 @@ public class Logger {
      * @return {@literal true} if the specified log level is enabled
      */
     protected boolean isEnabledFor(final LogLevel logLevel) {
-        switch (logLevel) {
-        case DEBUG:
-            return log.isDebugEnabled();
-        case INFO:
-            return log.isInfoEnabled();
-        case WARN:
-            return log.isWarnEnabled();
-        case ERROR:
-            return log.isErrorEnabled();
-        case FATAL:
-            return log.isFatalEnabled();
-        default:
-            throw new ClIllegalArgumentException("logLevel", "ECL0009", asArray(logLevel, logLevel));
-        }
+        return switch (logLevel) {
+        case DEBUG -> log.isDebugEnabled();
+        case INFO -> log.isInfoEnabled();
+        case WARN -> log.isWarnEnabled();
+        case ERROR -> log.isErrorEnabled();
+        case FATAL -> log.isFatalEnabled();
+        };
     }
 
     /**
@@ -447,13 +449,7 @@ public class Logger {
      * @return String representation of the message object
      */
     protected static String toString(final Object message) {
-        if (message == null) {
-            return "null";
-        }
-        if (message instanceof String) {
-            return (String) message;
-        }
-        return message.toString();
+        return String.valueOf(message);
     }
 
     /**

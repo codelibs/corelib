@@ -111,7 +111,8 @@ public abstract class PropertiesUtil {
     }
 
     /**
-     * Loads the specified file into the {@link Properties} using the platform default encoding (wraps exception handling).
+     * Loads the specified file into the {@link Properties} using the default charset
+     * ({@link Charset#defaultCharset()}, UTF-8 unless overridden) (wraps exception handling).
      *
      * @param props
      *            Property set. Must not be {@literal null}.
@@ -227,18 +228,17 @@ public abstract class PropertiesUtil {
         assertArgumentNotNull("file", file);
         assertArgumentNotEmpty("encoding", encoding);
 
-        final Writer writer = WriterUtil.create(file, encoding);
-        try {
+        // try-with-resources so that a failure reported on close is not lost
+        try (Writer writer = WriterUtil.create(file, encoding)) {
             props.store(writer, comments);
         } catch (final IOException e) {
             throw new IORuntimeException(e);
-        } finally {
-            CloseableUtil.close(writer);
         }
     }
 
     /**
-     * Stores the {@link Properties} to a file using the platform default encoding (wraps exception handling).
+     * Stores the {@link Properties} to a file using the default charset
+     * ({@link Charset#defaultCharset()}, UTF-8 unless overridden) (wraps exception handling).
      *
      * @param props
      *            Property set. Must not be {@literal null}.

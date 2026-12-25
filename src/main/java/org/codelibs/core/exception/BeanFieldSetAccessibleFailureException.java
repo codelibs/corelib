@@ -44,7 +44,8 @@ public class BeanFieldSetAccessibleFailureException extends ClRuntimeException {
      *            the cause
      */
     public BeanFieldSetAccessibleFailureException(final Class<?> componentClass, final Field targetField, final Throwable cause) {
-        super("ECL0115", new Object[] { targetField }, cause);
+        // The message argument is a String because a Field is not serializable.
+        super("ECL0115", new Object[] { String.valueOf(targetField) }, cause);
         this.targetClass = componentClass;
         this.targetField = targetField;
     }

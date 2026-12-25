@@ -15,6 +15,8 @@
  */
 package org.codelibs.core.log;
 
+import java.util.Locale;
+
 import org.apache.commons.logging.LogFactory;
 
 /**
@@ -23,6 +25,15 @@ import org.apache.commons.logging.LogFactory;
  * @author koichik
  */
 class JclLoggerAdapterFactory implements LoggerAdapterFactory {
+
+    /**
+     * Returns whether Commons Logging writes through SLF4J, by its own factory or by the one of jcl-over-slf4j.
+     *
+     * @return {@literal true} if Commons Logging writes through SLF4J
+     */
+    static boolean usesSlf4j() {
+        return LogFactory.getFactory().getClass().getName().toLowerCase(Locale.ROOT).endsWith(".slf4jlogfactory");
+    }
 
     @Override
     public LoggerAdapter getLoggerAdapter(final Class<?> clazz) {

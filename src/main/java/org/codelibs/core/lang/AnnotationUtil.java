@@ -15,10 +15,11 @@
  */
 package org.codelibs.core.lang;
 
-import static org.codelibs.core.collection.CollectionsUtil.newHashMap;
 import static org.codelibs.core.misc.AssertionUtil.assertArgumentNotNull;
 
 import java.lang.annotation.Annotation;
+import java.lang.reflect.Method;
+import java.util.HashMap;
 import java.util.Map;
 
 import org.codelibs.core.beans.BeanDesc;
@@ -40,6 +41,10 @@ public abstract class AnnotationUtil {
 
     /**
      * Returns the elements of the annotation as a {@link Map} of names and values.
+     * <p>
+     * Only the elements declared by the annotation type are returned. Elements whose value is an empty string are
+     * omitted.
+     * </p>
      *
      * @param annotation the annotation (must not be {@literal null})
      * @return a {@link Map} of annotation element names and values
@@ -47,12 +52,17 @@ public abstract class AnnotationUtil {
     public static Map<String, Object> getProperties(final Annotation annotation) {
         assertArgumentNotNull("annotation", annotation);
 
-        final Map<String, Object> map = newHashMap();
-        final BeanDesc beanDesc = BeanDescFactory.getBeanDesc(annotation.annotationType());
-        for (final String name : beanDesc.getMethodNames()) {
-            final Object v = getProperty(beanDesc, annotation, name);
+        final Map<String, Object> map = new HashMap<>();
+        final Class<? extends Annotation> annotationType = annotation.annotationType();
+        final BeanDesc beanDesc = BeanDescFactory.getBeanDesc(annotationType);
+        // Only the declared methods are elements; the others come from java.lang.annotation.Annotation.
+        for (final Method method : annotationType.getDeclaredMethods()) {
+            if (method.isSynthetic() || method.getParameterCount() > 0) {
+                continue;
+            }
+            final Object v = getProperty(beanDesc, annotation, method.getName());
             if (v != null) {
-                map.put(name, v);
+                map.put(method.getName(), v);
             }
         }
         return map;
@@ -71,6 +81,8 @@ public abstract class AnnotationUtil {
         if (methodDesc == null) {
             return null;
         }
+        // The annotation type may not be public.
+        methodDesc.getMethod().trySetAccessible();
         final Object value = methodDesc.invoke(annotation);
         if (value == null || "".equals(value)) {
             return null;

@@ -20,6 +20,7 @@ import static org.codelibs.core.misc.AssertionUtil.assertArgumentNotEmpty;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
+import java.util.HexFormat;
 
 import org.codelibs.core.exception.NoSuchAlgorithmRuntimeException;
 
@@ -73,20 +74,7 @@ public abstract class MessageDigestUtil {
             return null;
         }
 
-        final MessageDigest msgDigest = getInstance(algorithm);
-        msgDigest.update(text.getBytes(StandardCharsets.UTF_8));
-        final byte[] digest = msgDigest.digest();
-
-        final StringBuilder buffer = new StringBuilder(200);
-        for (final byte element : digest) {
-            final String tmp = Integer.toHexString(element & 0xff);
-            if (tmp.length() == 1) {
-                buffer.append('0').append(tmp);
-            } else {
-                buffer.append(tmp);
-            }
-        }
-        return buffer.toString();
+        return HexFormat.of().formatHex(getInstance(algorithm).digest(text.getBytes(StandardCharsets.UTF_8)));
     }
 
 }

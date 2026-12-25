@@ -15,25 +15,43 @@
  */
 package org.codelibs.core.beans.util;
 
+import static org.hamcrest.CoreMatchers.instanceOf;
 import static org.hamcrest.CoreMatchers.is;
 import static org.hamcrest.CoreMatchers.not;
 import static org.hamcrest.CoreMatchers.nullValue;
 import static org.hamcrest.CoreMatchers.sameInstance;
-import static org.junit.Assert.assertThat;
+import static org.hamcrest.MatcherAssert.assertThat;
+import static org.junit.Assert.assertThrows;
 
 import java.sql.Time;
 import java.sql.Timestamp;
 import java.util.Date;
+import java.util.TimeZone;
 
+import org.codelibs.core.beans.Converter;
 import org.codelibs.core.beans.converter.DateConverter;
 import org.codelibs.core.beans.converter.NumberConverter;
 import org.codelibs.core.exception.ConverterRuntimeException;
+import org.codelibs.core.misc.TimeZoneUtil;
+import org.junit.After;
+import org.junit.Before;
 import org.junit.Test;
 
 /**
  * @author higa
  */
 public class CopyOptionsTest {
+
+    @After
+    public void resetTimeZone() {
+        TimeZoneUtil.setDefault(null);
+    }
+
+    @Before
+    public void useJvmTimeZone() {
+        // the expected values of these tests are in the time zone of the JVM
+        TimeZoneUtil.setDefault(TimeZone::getDefault);
+    }
 
     /**
      * @throws Exception
@@ -211,8 +229,8 @@ public class CopyOptionsTest {
     @Test
     public void testConvertValue_typeConverter_asObject() throws Exception {
         assertThat(new CopyOptions().converter(new NumberConverter("##0")).convertValue("1", "aaa", Integer.class), is((Object) 1L));
-        assertThat(new CopyOptions().converter(new DateConverter("yyyyMMdd")).convertValue(new Timestamp(0), "aaa", String.class),
-                is((Object) "19700101"));
+        assertThat(new CopyOptions().converter(new DateConverter("yyyyMMdd"))
+                .convertValue(Timestamp.valueOf("1970-01-01 00:00:00"), "aaa", String.class), is((Object) "19700101"));
     }
 
     /**
@@ -237,7 +255,9 @@ public class CopyOptionsTest {
      */
     @Test
     public void testDateConverter() throws Exception {
-        assertThat(new CopyOptions().dateConverter("yyyyMMdd").convertValue(new java.util.Date(0), "aaa", String.class),
+        assertThat(
+                new CopyOptions().dateConverter("yyyyMMdd")
+                        .convertValue(new java.util.Date(Timestamp.valueOf("1970-01-01 00:00:00").getTime()), "aaa", String.class),
                 is((Object) "19700101"));
     }
 
@@ -246,7 +266,7 @@ public class CopyOptionsTest {
      */
     @Test
     public void testSqlDateConverter() throws Exception {
-        assertThat(new CopyOptions().sqlDateConverter("yyyyMMdd").convertValue(new java.sql.Date(0), "aaa", String.class),
+        assertThat(new CopyOptions().sqlDateConverter("yyyyMMdd").convertValue(java.sql.Date.valueOf("1970-01-01"), "aaa", String.class),
                 is((Object) "19700101"));
     }
 
@@ -263,8 +283,8 @@ public class CopyOptionsTest {
      */
     @Test
     public void testTimestampConverter() throws Exception {
-        assertThat(new CopyOptions().timestampConverter("yyyyMMdd ss").convertValue(new java.sql.Timestamp(0), "aaa", String.class),
-                is((Object) "19700101 00"));
+        assertThat(new CopyOptions().timestampConverter("yyyyMMdd ss")
+                .convertValue(Timestamp.valueOf("1970-01-01 00:00:00"), "aaa", String.class), is((Object) "19700101 00"));
     }
 
     /**
@@ -274,9 +294,23 @@ public class CopyOptionsTest {
     public void testFindDefaultConverter() throws Exception {
         assertThat(new CopyOptions().findDefaultConverter(Time.class), is(CopyOptions.DEFAULT_TIME_CONVERTER));
         assertThat(new CopyOptions().findDefaultConverter(Timestamp.class), is(CopyOptions.DEFAULT_TIMESTAMP_CONVERTER));
-        assertThat(new CopyOptions().findDefaultConverter(java.util.Date.class), is(CopyOptions.DEFAULT_TIMESTAMP_CONVERTER));
+        assertThat(new CopyOptions().findDefaultConverter(java.util.Date.class), is(instanceOf(DateConverter.class)));
         assertThat(new CopyOptions().findDefaultConverter(java.sql.Date.class), is(CopyOptions.DEFAULT_DATE_CONVERTER));
         assertThat(new CopyOptions().findDefaultConverter(Integer.class), is(nullValue()));
+    }
+
+    /**
+     * An error of a converter must reach the caller as it is.
+     */
+    @Test
+    public void testConvertValue_error() {
+        final Converter converter = new NumberConverter("##0") {
+            @Override
+            public Object getAsObject(final String value) {
+                throw new StackOverflowError(value);
+            }
+        };
+        assertThrows(StackOverflowError.class, () -> new CopyOptions().converter(converter, "aaa").convertValue("1", "aaa", null));
     }
 
     /**

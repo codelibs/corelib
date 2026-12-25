@@ -22,7 +22,9 @@ import java.util.Enumeration;
  *
  * @author higa
  * @param <T> the type of elements
+ * @deprecated Use {@link java.util.Collections#emptyEnumeration()}.
  */
+@Deprecated(since = "0.8.0", forRemoval = false)
 public class EmptyEnumeration<T> extends IteratorEnumeration<T> {
 
     /**

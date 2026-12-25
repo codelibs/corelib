@@ -16,13 +16,14 @@
 package org.codelibs.core.timer;
 
 import java.util.ArrayList;
+import java.util.Iterator;
+import java.util.LinkedList;
 import java.util.List;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
 
-import org.codelibs.core.collection.SLinkedList;
 import org.codelibs.core.lang.StringUtil;
 import org.codelibs.core.log.Logger;
 
@@ -49,7 +50,7 @@ public class TimeoutManager implements Runnable {
     /**
      * A list for managing {@link TimeoutTask}.
      */
-    protected final SLinkedList<TimeoutTask> timeoutTaskList = new SLinkedList<>();
+    protected final List<TimeoutTask> timeoutTaskList = new LinkedList<>();
 
     private TimeoutManager() {
     }
@@ -100,8 +101,9 @@ public class TimeoutManager implements Runnable {
      *             If interrupted while waiting
      */
     public boolean stop(final long timeoutMillis) throws InterruptedException {
-        final Thread t = this.thread;
+        final Thread t;
         synchronized (this) {
+            t = this.thread;
             if (t == null) {
                 return true;
             }
@@ -160,8 +162,9 @@ public class TimeoutManager implements Runnable {
         if (nThreads < 1) {
             nThreads = 1;
         }
-        final ExecutorService executorService = new ThreadPoolExecutor(nThreads, nThreads, 0L, TimeUnit.MILLISECONDS,
-                new LinkedBlockingQueue<Runnable>(nThreads), new ThreadPoolExecutor.CallerRunsPolicy());
+        final ExecutorService executorService =
+                new ThreadPoolExecutor(nThreads, nThreads, 0L, TimeUnit.MILLISECONDS, new LinkedBlockingQueue<Runnable>(nThreads),
+                        Thread.ofPlatform().daemon().name("CoreLib-TimeoutTask-", 1).factory(), new ThreadPoolExecutor.CallerRunsPolicy());
         try {
             while (!isInterrupted() && !stopIfLeisure()) {
                 for (final TimeoutTask task : getExpiredTask()) {
@@ -200,10 +203,13 @@ public class TimeoutManager implements Runnable {
 
     private void processTask(final ExecutorService executorService, final TimeoutTask task) {
         // a permanent task stays in the list, and is not submitted again until this run ends
-        task.startRun();
+        if (!task.startRun()) {
+            return;
+        }
         try {
             executorService.execute(new TaskRun(task));
-        } catch (final Exception e) {
+        } catch (final Throwable e) {
+            // also an Error such as "unable to create native thread", which would otherwise end the timer thread
             task.endRun();
             logger.warn("Failed to process a task.", e);
         }
@@ -221,7 +227,8 @@ public class TimeoutManager implements Runnable {
         public void run() {
             try {
                 task.expired();
-            } catch (final Exception e) {
+            } catch (final Throwable e) {
+                // an Error must not end the timer thread, which runs the task itself when the pool is full
                 if (e instanceof InterruptedException) {
                     if (logger.isDebugEnabled()) {
                         logger.debug("Interrupted.", e);
@@ -236,10 +243,8 @@ public class TimeoutManager implements Runnable {
     }
 
     private synchronized boolean isInterrupted() {
-        if (thread != null) {
-            return thread.isInterrupted();
-        }
-        return true;
+        // a thread that stop() has detached ends, even if a new one has been started
+        return thread != Thread.currentThread() || thread.isInterrupted();
     }
 
     /**
@@ -249,17 +254,14 @@ public class TimeoutManager implements Runnable {
      */
     protected synchronized List<TimeoutTask> getExpiredTask() {
         final List<TimeoutTask> expiredTask = new ArrayList<>();
-        if (timeoutTaskList.isEmpty()) {
-            return expiredTask;
-        }
-        for (SLinkedList<TimeoutTask>.Entry e = timeoutTaskList.getFirstEntry(); e != null; e = e.getNext()) {
-            final TimeoutTask task = e.getElement();
+        for (final Iterator<TimeoutTask> it = timeoutTaskList.iterator(); it.hasNext();) {
+            final TimeoutTask task = it.next();
             if (task.isCanceled()) {
-                e.remove();
+                it.remove();
             } else if (!task.isStopped() && !task.isRunning() && task.isExpired()) {
                 expiredTask.add(task);
                 if (!task.isPermanent()) {
-                    e.remove();
+                    it.remove();
                 }
             }
         }

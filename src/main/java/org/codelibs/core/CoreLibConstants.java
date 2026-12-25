@@ -42,12 +42,21 @@ public class CoreLibConstants {
     public static final String DATE_FORMAT_ISO_8601_BASIC = "yyyyMMdd'T'HHmmss.SSSZ";
 
     /**
-     * ISO 8601 extended format: yyyy-MM-dd'T'HH:mm:ss.SSSZ
+     * ISO 8601 extended date and time with an offset: yyyy-MM-dd'T'HH:mm:ss.SSSZ
+     * <p>
+     * The offset is written without a colon (for example {@literal +0900}), so the result is not strictly in the ISO 8601 extended
+     * format, and {@link java.time.OffsetDateTime#parse(CharSequence)} rejects it. For strict ISO 8601, use {@literal XXX} instead of
+     * {@literal Z}, or {@link java.time.format.DateTimeFormatter#ISO_OFFSET_DATE_TIME}.
+     * </p>
      */
     public static final String DATE_FORMAT_ISO_8601_EXTEND = "yyyy-MM-dd'T'HH:mm:ss.SSSZ";
 
     /**
      * ISO 8601 extended UTC format: yyyy-MM-dd'T'HH:mm:ss.SSS'Z'
+     * <p>
+     * {@literal 'Z'} is a literal, so set the time zone of the formatter to UTC. Otherwise the time is formatted and parsed in the
+     * default time zone.
+     * </p>
      */
     public static final String DATE_FORMAT_ISO_8601_EXTEND_UTC = "yyyy-MM-dd'T'HH:mm:ss.SSS'Z'";
 

@@ -15,8 +15,10 @@
  */
 package org.codelibs.core.io;
 
+import java.io.InvalidClassException;
 import java.io.ObjectInputFilter;
 import java.io.Serializable;
+import java.net.URI;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -228,6 +230,76 @@ public class SerializeUtilTest extends TestCase {
             fail("Expected IORuntimeException for a deeply nested object graph");
         } catch (final IORuntimeException e) {
             // Expected: rejected by the resource limit in the default filter.
+        }
+    }
+
+    /**
+     * Test that the default filter rejects classes outside the allowlist and oversized arrays
+     *
+     * @throws Exception
+     */
+    public void testFromBinaryToObject_DefaultFilter_Rejects() throws Exception {
+        assertRejected(SerializeUtil.fromObjectToBinary(URI.create("http://localhost/")), null);
+        assertRejected(SerializeUtil.fromObjectToBinary(new byte[1_000_001]), null);
+    }
+
+    /**
+     * Test that a custom filter rejects other classes and applies the same resource limits as the default filter
+     *
+     * @throws Exception
+     */
+    public void testFromBinaryToObject_CustomFilter_Rejects() throws Exception {
+        final ObjectInputFilter filter = SerializeUtil.createCustomFilter(Set.of("java.lang.*", "java.util.*"));
+
+        assertRejected(SerializeUtil.fromObjectToBinary(URI.create("http://localhost/")), filter);
+        assertRejected(SerializeUtil.fromObjectToBinary(new byte[1_000_001]), filter);
+
+        ArrayList<Object> deep = new ArrayList<>();
+        for (int i = 0; i < 150; i++) {
+            final ArrayList<Object> parent = new ArrayList<>();
+            parent.add(deep);
+            deep = parent;
+        }
+        assertRejected(SerializeUtil.fromObjectToBinary(deep), filter);
+
+        assertEquals(1_000_000,
+                ((byte[]) SerializeUtil.fromBinaryToObject(SerializeUtil.fromObjectToBinary(new byte[1_000_000]), filter)).length);
+    }
+
+    /**
+     * Test that changing the set after creating a custom filter does not change the filter
+     *
+     * @throws Exception
+     */
+    public void testCreateCustomFilter_CopiesPatterns() throws Exception {
+        final Set<String> patterns = new HashSet<>();
+        final ObjectInputFilter filter = SerializeUtil.createCustomFilter(patterns);
+        patterns.add("java.net.URI");
+
+        assertRejected(SerializeUtil.fromObjectToBinary(URI.create("http://localhost/")), filter);
+    }
+
+    /**
+     * Test that a null filter accepts a class which the default filter rejects
+     *
+     * @throws Exception
+     */
+    public void testFromBinaryToObject_NullFilter_AllowsAnyClass() throws Exception {
+        final URI uri = URI.create("http://localhost/");
+
+        assertEquals(uri, SerializeUtil.fromBinaryToObject(SerializeUtil.fromObjectToBinary(uri), null));
+    }
+
+    private static void assertRejected(final byte[] binary, final ObjectInputFilter filter) {
+        try {
+            if (filter == null) {
+                SerializeUtil.fromBinaryToObject(binary);
+            } else {
+                SerializeUtil.fromBinaryToObject(binary, filter);
+            }
+            fail("Expected IORuntimeException for a rejected payload");
+        } catch (final IORuntimeException e) {
+            assertTrue(e.getCause() instanceof InvalidClassException);
         }
     }
 

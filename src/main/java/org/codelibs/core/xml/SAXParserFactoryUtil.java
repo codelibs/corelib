@@ -43,6 +43,12 @@ public abstract class SAXParserFactoryUtil {
 
     /**
      * Creates a new instance of {@link SAXParserFactory}.
+     * <p>
+     * Secure processing is enabled and external entities are not loaded. If the parser does not support the JAXP
+     * property that restricts access to external DTDs (e.g. Apache Xerces), the external DTD is not loaded either.
+     * That does not cover validation: such a parser still loads the DTD or schema of a document if the caller turns
+     * validation on.
+     * </p>
      *
      * @return A new instance of {@link SAXParserFactory}.
      */
@@ -52,12 +58,30 @@ public abstract class SAXParserFactoryUtil {
             factory.setFeature(XMLConstants.FEATURE_SECURE_PROCESSING, true);
             factory.setFeature("http://xml.org/sax/features/external-general-entities", false);
             factory.setFeature("http://xml.org/sax/features/external-parameter-entities", false);
+            if (!supportsExternalAccessRestriction(factory)) {
+                factory.setFeature("http://apache.org/xml/features/nonvalidating/load-external-dtd", false);
+            }
         } catch (SAXNotRecognizedException | SAXNotSupportedException e) {
             throw new SAXRuntimeException(e);
         } catch (final ParserConfigurationException e) {
             throw new ParserConfigurationRuntimeException(e);
         }
         return factory;
+    }
+
+    /**
+     * Returns whether the parsers of the factory already refuse an external DTD through
+     * {@link XMLConstants#ACCESS_EXTERNAL_DTD}, as secure processing sets it up. It is a property of the parser, so one
+     * has to be created.
+     */
+    private static boolean supportsExternalAccessRestriction(final SAXParserFactory factory) throws ParserConfigurationException {
+        try {
+            return "".equals(factory.newSAXParser().getProperty(XMLConstants.ACCESS_EXTERNAL_DTD));
+        } catch (SAXNotRecognizedException | SAXNotSupportedException e) {
+            return false;
+        } catch (final SAXException e) {
+            throw new SAXRuntimeException(e);
+        }
     }
 
     /**

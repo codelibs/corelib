@@ -22,6 +22,9 @@ import java.io.File;
 import java.io.FilterInputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.nio.file.Path;
+import java.util.HashSet;
+import java.util.Set;
 import java.util.jar.JarEntry;
 import java.util.jar.JarFile;
 import java.util.zip.ZipEntry;
@@ -198,17 +201,25 @@ public abstract class ResourceTraversalUtil {
      *            the handler to process resources
      */
     protected static void traverseFileSystem(final File rootDir, final File baseDir, final ResourceHandler handler) {
+        traverseFileSystem(rootDir, baseDir, handler, new HashSet<>());
+    }
+
+    private static void traverseFileSystem(final File rootDir, final File baseDir, final ResourceHandler handler,
+            final Set<Path> ancestors) {
         final File[] files = baseDir.listFiles();
         if (files == null) {
             return;
         }
+        final Path realDir = toRealPath(baseDir);
+        if (!ancestors.add(realDir)) {
+            return; // a link back to a directory which is being traversed
+        }
         for (final File file : files) {
             if (file.isDirectory()) {
-                traverseFileSystem(rootDir, file, handler);
+                traverseFileSystem(rootDir, file, handler, ancestors);
             } else {
-                final int pos = FileUtil.getCanonicalPath(rootDir).length();
-                final String filePath = FileUtil.getCanonicalPath(file);
-                final String resourcePath = filePath.substring(pos + 1).replace('\\', '/');
+                // Purely lexical: resolving links would give a path outside the root for a linked file.
+                final String resourcePath = rootDir.toPath().relativize(file.toPath()).toString().replace('\\', '/');
                 final InputStream is = InputStreamUtil.create(file);
                 try {
                     handler.processResource(resourcePath, is);
@@ -216,6 +227,16 @@ public abstract class ResourceTraversalUtil {
                     CloseableUtil.close(is);
                 }
             }
+        }
+        ancestors.remove(realDir);
+    }
+
+    /** Returns the path which identifies a directory, to detect a link pointing back to one of its parents. */
+    static Path toRealPath(final File dir) {
+        try {
+            return dir.toPath().toRealPath();
+        } catch (final IOException e) {
+            return dir.toPath().toAbsolutePath(); // some Windows file systems cannot resolve it
         }
     }
 

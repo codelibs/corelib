@@ -45,7 +45,8 @@ public class BeanMethodSetAccessibleFailureException extends ClRuntimeException 
      *            the cause
      */
     public BeanMethodSetAccessibleFailureException(final Class<?> componentClass, final Method targetMethod, final Throwable cause) {
-        super("ECL0116", new Object[] { targetMethod }, cause);
+        // The message argument is a String because a Method is not serializable.
+        super("ECL0116", new Object[] { String.valueOf(targetMethod) }, cause);
         this.targetClass = componentClass;
         this.targetMethod = targetMethod;
     }

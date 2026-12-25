@@ -16,7 +16,7 @@
 package org.codelibs.core.io;
 
 import static org.hamcrest.CoreMatchers.is;
-import static org.junit.Assert.assertThat;
+import static org.hamcrest.MatcherAssert.assertThat;
 
 import java.io.IOException;
 import java.io.OutputStream;
@@ -80,6 +80,18 @@ public class CloseableUtilTest {
     @Test(expected = IORuntimeException.class)
     public void testCloseAndRethrow_propagatesIOException() throws Exception {
         CloseableUtil.closeAndRethrow(new IOExceptionOccurOutputStream());
+    }
+
+    /**
+     * @throws Exception
+     */
+    @Test
+    public void testCloseQuietly() throws Exception {
+        final NotifyOutputStream out = new NotifyOutputStream();
+        CloseableUtil.closeQuietly(out);
+        assertThat(out.getNotify(), is("closed"));
+        CloseableUtil.closeQuietly(new IOExceptionOccurOutputStream());
+        CloseableUtil.closeQuietly((OutputStream) null);
     }
 
     private static class NotifyOutputStream extends OutputStream {

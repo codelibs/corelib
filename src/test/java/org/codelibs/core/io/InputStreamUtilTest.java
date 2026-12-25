@@ -15,11 +15,13 @@
  */
 package org.codelibs.core.io;
 
+import java.io.ByteArrayInputStream;
+import java.io.File;
+import java.io.FileInputStream;
 import java.io.InputStream;
+import java.nio.file.Files;
 
 import junit.framework.TestCase;
-
-import org.codelibs.core.lang.StringUtil;
 
 /**
  * @author higa
@@ -31,11 +33,27 @@ public class InputStreamUtilTest extends TestCase {
      * @throws Exception
      */
     public void testGetBytes() throws Exception {
-        final InputStream is = ResourceUtil.getResourceAsStream(StringUtil.replace(getClass().getName(), ".", "/") + ".class");
+        final byte[] bytes = { 0, 1, 2, -1 };
+        try (InputStream is = new ByteArrayInputStream(bytes)) {
+            assertEquals("[0, 1, 2, -1]", java.util.Arrays.toString(InputStreamUtil.getBytes(is)));
+        }
+        assertEquals(0, InputStreamUtil.getBytes(new ByteArrayInputStream(new byte[0])).length);
+    }
+
+    /**
+     * @throws Exception
+     */
+    public void testGetBytes_PartlyReadFileInputStream() throws Exception {
+        final File file = File.createTempFile("inputstreamutil", ".dat");
         try {
-            assertNotNull("1", InputStreamUtil.getBytes(is));
+            Files.writeString(file.toPath(), "HEADERbody");
+            try (FileInputStream is = new FileInputStream(file)) {
+                is.readNBytes(6);
+                assertEquals("body", new String(InputStreamUtil.getBytes(is), "UTF-8"));
+                assertEquals(-1, is.read());
+            }
         } finally {
-            is.close();
+            file.delete();
         }
     }
 }

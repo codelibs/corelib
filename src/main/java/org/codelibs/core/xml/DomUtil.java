@@ -20,6 +20,7 @@ import static org.codelibs.core.misc.AssertionUtil.assertArgumentNotNull;
 import java.io.ByteArrayInputStream;
 import java.io.InputStream;
 import java.io.UnsupportedEncodingException;
+import java.nio.charset.StandardCharsets;
 
 import org.codelibs.core.exception.IORuntimeException;
 import org.w3c.dom.Attr;
@@ -46,7 +47,10 @@ public abstract class DomUtil {
     }
 
     /**
-     * Retrieves the XML content as an {@link InputStream} using the platform's default encoding.
+     * Retrieves the XML content as an {@link InputStream} encoded in UTF-8.
+     * <p>
+     * An encoding declared in the XML declaration of the content must match.
+     * </p>
      *
      * @param contents
      *            The content. Must not be {@literal null}.
@@ -59,18 +63,21 @@ public abstract class DomUtil {
 
     /**
      * Retrieves the XML content as an {@link InputStream} with the specified encoding.
+     * <p>
+     * An encoding declared in the XML declaration of the content must match the encoding argument.
+     * </p>
      *
      * @param contents
      *            The content. Must not be {@literal null}.
      * @param encoding
-     *            The encoding. If {@literal null}, the platform's default encoding will be used.
+     *            The encoding. If {@literal null}, UTF-8 will be used.
      * @return {@link InputStream}
      */
     public static InputStream getContentsAsStream(final String contents, final String encoding) {
         assertArgumentNotNull("contents", contents);
 
         if (encoding == null) {
-            return new ByteArrayInputStream(contents.getBytes());
+            return new ByteArrayInputStream(contents.getBytes(StandardCharsets.UTF_8));
         }
         try {
             return new ByteArrayInputStream(contents.getBytes(encoding));
@@ -80,7 +87,8 @@ public abstract class DomUtil {
     }
 
     /**
-     * Encodes the value of an attribute.
+     * Encodes the value of an attribute. Tabs and line breaks are written as character references, so that a parser
+     * does not normalize them.
      *
      * @param s
      *            The attribute value.
@@ -106,6 +114,15 @@ public abstract class DomUtil {
             case '"':
                 buf.append("&quot;");
                 break;
+            case '\t':
+                buf.append("&#9;");
+                break;
+            case '\n':
+                buf.append("&#10;");
+                break;
+            case '\r':
+                buf.append("&#13;");
+                break;
             default:
                 buf.append(element);
             }
@@ -114,7 +131,8 @@ public abstract class DomUtil {
     }
 
     /**
-     * Encodes the text.
+     * Encodes the text. A carriage return is written as a character reference, so that a parser does not normalize
+     * it.
      *
      * @param s
      *            The text.
@@ -137,6 +155,9 @@ public abstract class DomUtil {
             case '&':
                 buf.append("&amp;");
                 break;
+            case '\r':
+                buf.append("&#13;");
+                break;
             default:
                 buf.append(ch);
             }
@@ -146,6 +167,10 @@ public abstract class DomUtil {
 
     /**
      * Converts a {@link Document} to a string.
+     * <p>
+     * Only the document element is written, as by {@link #toString(Element)}. The XML declaration and the DOCTYPE are
+     * not written. Use {@link javax.xml.transform.Transformer} for a complete serialization.
+     * </p>
      *
      * @param document
      *            The document. Must not be {@literal null}.
@@ -161,6 +186,10 @@ public abstract class DomUtil {
 
     /**
      * Converts an {@link Element} to a string.
+     * <p>
+     * Elements, attributes, text, CDATA sections and entity references are written. Comments and processing
+     * instructions are left out. Use {@link javax.xml.transform.Transformer} for a complete serialization.
+     * </p>
      *
      * @param element
      *            The element. Must not be {@literal null}.
@@ -281,7 +310,8 @@ public abstract class DomUtil {
         assertArgumentNotNull("buf", buf);
 
         buf.append("<![CDATA[");
-        buf.append(cdataSection.getData());
+        // "]]>" would end the section, so it is split over two sections
+        buf.append(cdataSection.getData().replace("]]>", "]]]]><![CDATA[>"));
         buf.append("]]>");
     }
 
@@ -304,6 +334,10 @@ public abstract class DomUtil {
 
     /**
      * Appends the string representation of a {@link Node}.
+     * <p>
+     * Only elements, text, CDATA sections and entity references are written. Nodes of other types, such as comments and
+     * processing instructions, are ignored. Use {@link javax.xml.transform.Transformer} for a complete serialization.
+     * </p>
      *
      * @param node
      *            The node. Must not be {@literal null}.

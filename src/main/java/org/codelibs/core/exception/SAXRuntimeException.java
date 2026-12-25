@@ -47,8 +47,7 @@ public class SAXRuntimeException extends ClRuntimeException {
     protected static String createMessage(final SAXException cause) {
         final StringBuilder buf = new StringBuilder(100);
         buf.append(cause);
-        if (cause instanceof SAXParseException) {
-            final SAXParseException e = (SAXParseException) cause;
+        if (cause instanceof final SAXParseException e) {
             if (e.getSystemId() != null) {
                 buf.append(" at ").append(e.getSystemId());
             }
@@ -56,7 +55,7 @@ public class SAXRuntimeException extends ClRuntimeException {
             final int columnNumber = e.getColumnNumber();
             buf.append("( lineNumber = ").append(lineNumber).append(", columnNumber = ").append(columnNumber).append(")");
         }
-        return new String(buf);
+        return buf.toString();
     }
 
 }

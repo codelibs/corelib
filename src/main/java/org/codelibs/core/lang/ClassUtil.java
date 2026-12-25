@@ -15,7 +15,6 @@
  */
 package org.codelibs.core.lang;
 
-import static org.codelibs.core.collection.CollectionsUtil.newHashMap;
 import static org.codelibs.core.misc.AssertionUtil.assertArgumentNotEmpty;
 import static org.codelibs.core.misc.AssertionUtil.assertArgumentNotNull;
 
@@ -48,46 +47,25 @@ public abstract class ClassUtil {
     }
 
     /** Map from wrapper types to primitive types */
-    protected static final Map<Class<?>, Class<?>> wrapperToPrimitiveMap = newHashMap();
+    protected static final Map<Class<?>, Class<?>> wrapperToPrimitiveMap =
+            Map.of(Boolean.class, Boolean.TYPE, Character.class, Character.TYPE, Byte.class, Byte.TYPE, Short.class, Short.TYPE,
+                    Integer.class, Integer.TYPE, Long.class, Long.TYPE, Float.class, Float.TYPE, Double.class, Double.TYPE);
 
     /** Map from primitive types to wrapper types */
-    protected static final Map<Class<?>, Class<?>> primitiveToWrapperMap = newHashMap();
+    protected static final Map<Class<?>, Class<?>> primitiveToWrapperMap =
+            Map.of(Boolean.TYPE, Boolean.class, Character.TYPE, Character.class, Byte.TYPE, Byte.class, Short.TYPE, Short.class,
+                    Integer.TYPE, Integer.class, Long.TYPE, Long.class, Float.TYPE, Float.class, Double.TYPE, Double.class);
 
     /** Map from primitive type names to classes */
-    protected static final Map<String, Class<?>> primitiveNameToClassMap = newHashMap();
-
-    static {
-        wrapperToPrimitiveMap.put(Boolean.class, Boolean.TYPE);
-        wrapperToPrimitiveMap.put(Character.class, Character.TYPE);
-        wrapperToPrimitiveMap.put(Byte.class, Byte.TYPE);
-        wrapperToPrimitiveMap.put(Short.class, Short.TYPE);
-        wrapperToPrimitiveMap.put(Integer.class, Integer.TYPE);
-        wrapperToPrimitiveMap.put(Long.class, Long.TYPE);
-        wrapperToPrimitiveMap.put(Float.class, Float.TYPE);
-        wrapperToPrimitiveMap.put(Double.class, Double.TYPE);
-
-        primitiveToWrapperMap.put(Boolean.TYPE, Boolean.class);
-        primitiveToWrapperMap.put(Character.TYPE, Character.class);
-        primitiveToWrapperMap.put(Byte.TYPE, Byte.class);
-        primitiveToWrapperMap.put(Short.TYPE, Short.class);
-        primitiveToWrapperMap.put(Integer.TYPE, Integer.class);
-        primitiveToWrapperMap.put(Long.TYPE, Long.class);
-        primitiveToWrapperMap.put(Float.TYPE, Float.class);
-        primitiveToWrapperMap.put(Double.TYPE, Double.class);
-
-        primitiveNameToClassMap.put(Boolean.TYPE.getName(), Boolean.TYPE);
-        primitiveNameToClassMap.put(Character.TYPE.getName(), Character.TYPE);
-        primitiveNameToClassMap.put(Byte.TYPE.getName(), Byte.TYPE);
-        primitiveNameToClassMap.put(Short.TYPE.getName(), Short.TYPE);
-        primitiveNameToClassMap.put(Integer.TYPE.getName(), Integer.TYPE);
-        primitiveNameToClassMap.put(Long.TYPE.getName(), Long.TYPE);
-        primitiveNameToClassMap.put(Float.TYPE.getName(), Float.TYPE);
-        primitiveNameToClassMap.put(Double.TYPE.getName(), Double.TYPE);
-    }
+    protected static final Map<String, Class<?>> primitiveNameToClassMap =
+            Map.of(Boolean.TYPE.getName(), Boolean.TYPE, Character.TYPE.getName(), Character.TYPE, Byte.TYPE.getName(), Byte.TYPE,
+                    Short.TYPE.getName(), Short.TYPE, Integer.TYPE.getName(), Integer.TYPE, Long.TYPE.getName(), Long.TYPE,
+                    Float.TYPE.getName(), Float.TYPE, Double.TYPE.getName(), Double.TYPE);
 
     /**
      * Returns the {@link Class} object associated with the class or interface with the given string name,
-     * using the current thread's context class loader.
+     * using the current thread's context class loader. If the thread has no context class loader, the class loader of
+     * this library is used.
      *
      * @param <T>
      *            The class represented by the returned {@link Class} object
@@ -101,7 +79,7 @@ public abstract class ClassUtil {
     public static <T> Class<T> forName(final String className) throws ClassNotFoundRuntimeException {
         assertArgumentNotEmpty("className", className);
 
-        return forName(className, Thread.currentThread().getContextClassLoader());
+        return forName(className, ClassLoaderUtil.getClassLoader(ClassUtil.class));
     }
 
     /**
@@ -127,15 +105,17 @@ public abstract class ClassUtil {
         try {
             return (Class<T>) Class.forName(className, true, loader);
         } catch (final ClassNotFoundException e) {
-            throw new ClassNotFoundRuntimeException(e);
+            throw new ClassNotFoundRuntimeException(className, e);
         }
     }
 
     /**
      * Returns the {@link Class} object associated with the class or interface with the given string name,
-     * using the current thread's context class loader.
+     * using the current thread's context class loader. If the thread has no context class loader, the class loader of
+     * this library is used.
      * <p>
-     * Returns {@code null} if the class cannot be found.
+     * Returns {@code null} if the class cannot be found or cannot be loaded (a {@link LinkageError} or a runtime
+     * exception). Other errors, such as {@link OutOfMemoryError}, are propagated.
      * </p>
      *
      * @param <T>
@@ -146,14 +126,15 @@ public abstract class ClassUtil {
      * @see Class#forName(String)
      */
     public static <T> Class<T> forNameNoException(final String className) {
-        return forNameNoException(className, Thread.currentThread().getContextClassLoader());
+        return forNameNoException(className, ClassLoaderUtil.getClassLoader(ClassUtil.class));
     }
 
     /**
      * Returns the {@link Class} object associated with the class or interface with the given string name,
      * using the specified class loader.
      * <p>
-     * Returns {@code null} if the class cannot be found.
+     * Returns {@code null} if the class cannot be found or cannot be loaded (a {@link LinkageError} or a runtime
+     * exception). Other errors, such as {@link OutOfMemoryError}, are propagated.
      * </p>
      *
      * @param <T>
@@ -172,13 +153,14 @@ public abstract class ClassUtil {
         }
         try {
             return (Class<T>) Class.forName(className, true, loader);
-        } catch (final Throwable ignore) {
+        } catch (final ClassNotFoundException | LinkageError | RuntimeException ignore) {
             return null;
         }
     }
 
     /**
-     * If the class is a primitive type, returns its wrapper class.
+     * Returns the primitive class if <code>className</code> is the name of a primitive type; otherwise loads the class
+     * with {@link #forName(String)}.
      *
      * @param className
      *            The class name. Must not be {@literal null} or empty.
@@ -207,11 +189,13 @@ public abstract class ClassUtil {
      *            The {@link Class} object representing the class. Must not be {@literal null}.
      * @return A new object created by invoking the default constructor
      * @throws InstantiationRuntimeException
-     *             If the underlying constructor represents an abstract class
+     *             If the class is abstract
      * @throws IllegalAccessRuntimeException
-     *             If the number of actual and formal parameters differ, if unwrapping of primitive arguments fails,
-     *             or if after unwrapping, the parameter values cannot be converted to the corresponding formal parameter types,
-     *             or if the constructor is related to an enum type
+     *             If the constructor is not accessible
+     * @throws InvocationTargetRuntimeException
+     *             If the constructor throws an exception
+     * @throws NoSuchConstructorRuntimeException
+     *             If the class has no constructor without parameters
      * @see Constructor#newInstance(Object[])
      */
     public static <T> T newInstance(final Class<T> clazz) throws InstantiationRuntimeException, IllegalAccessRuntimeException {
@@ -241,10 +225,13 @@ public abstract class ClassUtil {
      * @throws ClassNotFoundRuntimeException
      *             If the class cannot be found
      * @throws InstantiationRuntimeException
-     *             If the underlying constructor represents an abstract class
+     *             If the class is abstract
      * @throws IllegalAccessRuntimeException
-     *             If the number of actual and formal parameters differ, if unwrapping of primitive arguments fails, or if after unwrapping,
-     *             the parameter values cannot be converted to the corresponding formal parameter types, or if the constructor is related to an enum type
+     *             If the constructor is not accessible
+     * @throws InvocationTargetRuntimeException
+     *             If the constructor throws an exception
+     * @throws NoSuchConstructorRuntimeException
+     *             If the class has no constructor without parameters
      * @see #newInstance(Class)
      * @see #forName(String)
      */
@@ -269,10 +256,13 @@ public abstract class ClassUtil {
      * @throws ClassNotFoundRuntimeException
      *             If the class cannot be found
      * @throws InstantiationRuntimeException
-     *             If the underlying constructor represents an abstract class
+     *             If the class is abstract
      * @throws IllegalAccessRuntimeException
-     *             If the number of actual and formal parameters differ, if unwrapping of primitive arguments fails, or if after unwrapping,
-     *             the parameter values cannot be converted to the corresponding formal parameter types, or if the constructor is related to an enum type
+     *             If the constructor is not accessible
+     * @throws InvocationTargetRuntimeException
+     *             If the constructor throws an exception
+     * @throws NoSuchConstructorRuntimeException
+     *             If the class has no constructor without parameters
      * @see #newInstance(Class)
      * @see #forName(String, ClassLoader)
      */
@@ -524,8 +514,13 @@ public abstract class ClassUtil {
      *
      * @param clazz
      *            The class. Must not be {@literal null}.
-     * @return The package name.
+     * @return The package name, or {@literal null} if the class name has none (the default package and primitive types).
+     *         For an array class the result is not a package name (for example {@literal "[Ljava.lang"}).
+     * @deprecated Use {@link Class#getPackageName()}. Note that it returns {@literal ""} instead of {@literal null} for
+     *             the default package, {@literal "java.lang"} for primitive types, and the package of the element type
+     *             for arrays.
      */
+    @Deprecated(since = "0.8.0", forRemoval = false)
     public static String getPackageName(final Class<?> clazz) {
         assertArgumentNotNull("clazz", clazz);
 
@@ -581,14 +576,14 @@ public abstract class ClassUtil {
      * @param clazz
      *            The class. Must not be {@literal null}.
      * @return The class name.
+     * @deprecated Use {@link Class#getTypeName()}, which returns the same result. {@link Class#getSimpleName()} is
+     *             different: it omits the package name.
      */
+    @Deprecated(since = "0.8.0", forRemoval = false)
     public static String getSimpleClassName(final Class<?> clazz) {
         assertArgumentNotNull("clazz", clazz);
 
-        if (clazz.isArray()) {
-            return getSimpleClassName(clazz.getComponentType()) + "[]";
-        }
-        return clazz.getName();
+        return clazz.getTypeName();
     }
 
     /**

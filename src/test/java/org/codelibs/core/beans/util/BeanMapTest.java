@@ -16,23 +16,19 @@
 package org.codelibs.core.beans.util;
 
 import static org.hamcrest.CoreMatchers.is;
-import static org.junit.Assert.assertThat;
+import static org.hamcrest.MatcherAssert.assertThat;
+import static org.junit.Assert.assertThrows;
+
+import java.util.HashMap;
+import java.util.Map;
 
 import org.codelibs.core.exception.IllegalKeyOfBeanMapException;
-import org.junit.Rule;
 import org.junit.Test;
-import org.junit.rules.ExpectedException;
 
 /**
  * @author higa
  */
 public class BeanMapTest {
-
-    /**
-     * @see org.junit.rules.ExpectedException
-     */
-    @Rule
-    public ExpectedException exception = ExpectedException.none();
 
     /**
      * @throws Exception
@@ -50,12 +46,28 @@ public class BeanMapTest {
      */
     @Test
     public void testGet_NotContains() throws Exception {
-        exception.expect(IllegalKeyOfBeanMapException.class);
-        exception.expectMessage(is("[ECL0016]key[xxx] is not included in this BeanMap : {aaa=1, bbb=2}."));
         final BeanMap map = new BeanMap();
         map.put("aaa", 1);
         map.put("bbb", 2);
-        map.get("xxx");
+        final IllegalKeyOfBeanMapException e = assertThrows(IllegalKeyOfBeanMapException.class, () -> map.get("xxx"));
+        assertThat(e.getMessage(), is("[ECL0016]key[xxx] is not included in this BeanMap : {aaa=1, bbb=2}."));
+    }
+
+    /**
+     * Comparing with a map that has other keys returns false instead of throwing.
+     */
+    @Test
+    public void testEqualsAndHashCode() {
+        final BeanMap map = new BeanMap();
+        map.put("a", 1);
+        final BeanMap other = new BeanMap();
+        other.put("b", 1);
+        assertThat(map.equals(other), is(false));
+        assertThat(new HashMap<>(Map.of("a", 1)).equals(map), is(true));
+        assertThat(map.equals(new HashMap<>(Map.of("b", 1))), is(false));
+        assertThat(map.equals(new HashMap<>(Map.of("a", 1))), is(true));
+        assertThat(map.equals(null), is(false));
+        assertThat(map.hashCode(), is(Map.of("a", 1).hashCode()));
     }
 
 }

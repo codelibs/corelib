@@ -18,6 +18,7 @@ package org.codelibs.core.collection;
 import static org.codelibs.core.misc.AssertionUtil.assertArgumentNotNull;
 
 import java.util.Iterator;
+import java.util.List;
 import java.util.NoSuchElementException;
 
 import org.codelibs.core.exception.ClUnsupportedOperationException;
@@ -52,29 +53,42 @@ public class MultiIterator<E> implements Iterator<E> {
 
     /**
      * Returns an {@link Iterable} that wraps a {@link MultiIterator} for use in a for-each statement.
+     * <p>
+     * The {@link Iterable} can be iterated more than once: each iteration gets new iterators from the arguments.
+     * </p>
      *
      * @param <E> the element type
-     * @param iterables the array of {@link Iterable} (must not be {@literal null})
+     * @param iterables the array of {@link Iterable} (must not be {@literal null} or contain {@literal null})
      * @return an {@link Iterable} wrapping a {@link MultiIterator}
      */
+    @SafeVarargs
+    @SuppressWarnings("varargs")
     public static <E> Iterable<E> iterable(final Iterable<E>... iterables) {
         assertArgumentNotNull("iterables", iterables);
 
-        @SuppressWarnings("unchecked")
-        final Iterator<E>[] iterators = new Iterator[iterables.length];
-        for (int i = 0; i < iterables.length; ++i) {
-            iterators[i] = iterables[i].iterator();
-        }
-        return iterable(iterators);
+        final List<Iterable<E>> sources = List.of(iterables);
+        return () -> {
+            @SuppressWarnings("unchecked")
+            final Iterator<E>[] iterators = (Iterator<E>[]) new Iterator<?>[sources.size()];
+            for (int i = 0; i < iterators.length; ++i) {
+                iterators[i] = sources.get(i).iterator();
+            }
+            return new MultiIterator<>(iterators);
+        };
     }
 
     /**
      * Returns an {@link Iterable} that wraps a {@link MultiIterator} for use in a for-each statement.
+     * <p>
+     * The {@link Iterable} can be iterated only once, because the iterators are consumed.
+     * </p>
      *
      * @param <E> the element type
      * @param iterators the array of {@link Iterator} (must not be {@literal null})
      * @return an {@link Iterable} wrapping a {@link MultiIterator}
      */
+    @SafeVarargs
+    @SuppressWarnings("varargs")
     public static <E> Iterable<E> iterable(final Iterator<E>... iterators) {
         assertArgumentNotNull("iterators", iterators);
 
@@ -86,6 +100,8 @@ public class MultiIterator<E> implements Iterator<E> {
      *
      * @param iterators the array of {@link Iterator}s (must not be {@literal null})
      */
+    @SafeVarargs
+    @SuppressWarnings("varargs")
     public MultiIterator(final Iterator<E>... iterators) {
         assertArgumentNotNull("iterators", iterators);
         this.iterators = iterators;

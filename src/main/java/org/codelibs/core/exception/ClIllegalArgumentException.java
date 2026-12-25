@@ -33,6 +33,7 @@ public class ClIllegalArgumentException extends IllegalArgumentException {
     protected final String messageCode;
 
     /** Arguments for the message */
+    @SuppressWarnings("serial") // serializable as long as the arguments are
     protected final Object[] args;
 
     /**
@@ -46,7 +47,11 @@ public class ClIllegalArgumentException extends IllegalArgumentException {
      *            Array of arguments
      */
     public ClIllegalArgumentException(final String argName, final String messageCode, final Object[] args) {
-        this(argName, messageCode, args, null);
+        // No cause is passed to the superclass, not even null, so that initCause() can still set it.
+        super(MessageFormatter.getMessage(messageCode, args));
+        this.argName = argName;
+        this.messageCode = messageCode;
+        this.args = args;
     }
 
     /**

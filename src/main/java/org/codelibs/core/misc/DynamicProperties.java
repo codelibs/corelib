@@ -15,9 +15,9 @@
  */
 package org.codelibs.core.misc;
 
+import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.FileInputStream;
-import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
@@ -25,7 +25,13 @@ import java.io.PrintStream;
 import java.io.PrintWriter;
 import java.io.Reader;
 import java.io.Writer;
+import java.nio.file.AccessDeniedException;
+import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
+import java.nio.file.StandardOpenOption;
+import java.nio.file.attribute.PosixFileAttributeView;
+import java.nio.file.attribute.PosixFileAttributes;
 import java.util.Collection;
 import java.util.Enumeration;
 import java.util.InvalidPropertiesFormatException;
@@ -38,12 +44,17 @@ import java.util.function.Function;
 
 import org.codelibs.core.exception.FileAccessException;
 import org.codelibs.core.exception.IORuntimeException;
+import org.codelibs.core.log.Logger;
 
 /**
  * The {@code DynamicProperties} class extends {@link Properties} to provide dynamic
  * loading and storing of properties from a file. It monitors the file for changes
- * and reloads the properties if the file is updated. This class is thread-safe and
- * ensures that the properties are always up-to-date.
+ * and reloads the properties if the file is updated. This class is thread-safe.
+ *
+ * <p>Reading methods check the file at most once per check interval (5 seconds by default), so they can
+ * return values that are that old. Modifying methods check it every time. Loading a changed file replaces
+ * all values: values that were set but not stored are dropped. If the changed file cannot be read or parsed,
+ * the previous values are kept and a warning is logged.
  *
  * <p>Key Features:
  * <ul>
@@ -76,10 +87,12 @@ public class DynamicProperties extends Properties {
 
     private static final long serialVersionUID = 1L;
 
+    private static final Logger logger = Logger.getLogger(DynamicProperties.class);
+
     /**
      * The interval in milliseconds to check for file modifications. Default is 5000ms.
      */
-    protected long checkInterval = 5000L;
+    protected volatile long checkInterval = 5000L;
 
     /**
      * The timestamp of the last check for file modifications.
@@ -90,6 +103,9 @@ public class DynamicProperties extends Properties {
      * The timestamp of the last modification of the properties file.
      */
     protected volatile long lastModified = 0L;
+
+    /** Whether there are modifications which are not stored. Reloading for a further one would drop them. */
+    private boolean modified;
 
     /**
      * The properties file.
@@ -133,6 +149,7 @@ public class DynamicProperties extends Properties {
      * @throws FileAccessException
      *             If the file cannot be accessed or created.
      */
+    @SuppressWarnings("this-escape")
     public DynamicProperties(final File file) {
         // check path
         if (file == null) {
@@ -140,70 +157,89 @@ public class DynamicProperties extends Properties {
         }
 
         this.propertiesFile = file;
-        if (!this.propertiesFile.exists()) {
-            final File parentDir = this.propertiesFile.getAbsoluteFile().getParentFile();
-            if (!parentDir.exists()) {
-                if (!parentDir.mkdirs()) {
-                    throw new FileAccessException("ECL0109", new Object[] { file.getAbsolutePath() });
-                }
-            } else if (!parentDir.isDirectory()) {
-                throw new FileAccessException("ECL0110", new Object[] { file.getAbsolutePath() });
-            }
+        if (!prepareFile(file)) {
             properties = new Properties();
             store();
-        } else if (!this.propertiesFile.isFile()) {
-            throw new FileAccessException("ECL0111", new Object[] { file.getAbsolutePath() });
         }
         load();
     }
 
     /**
-     * Reloads the properties from the specified path.
+     * Checks a properties file, creating its parent directories if it does not exist.
+     *
+     * @return {@code true} if the file exists
+     */
+    private static boolean prepareFile(final File file) {
+        if (file.exists()) {
+            if (!file.isFile()) {
+                throw new FileAccessException("ECL0111", new Object[] { file.getAbsolutePath() });
+            }
+            return true;
+        }
+        final File parentDir = file.getAbsoluteFile().getParentFile();
+        // mkdirs() also returns false if another thread or process has just created the directory
+        if (!parentDir.isDirectory() && !parentDir.mkdirs() && !parentDir.isDirectory()) {
+            throw new FileAccessException(parentDir.exists() ? "ECL0110" : "ECL0109", new Object[] { file.getAbsolutePath() });
+        }
+        return false;
+    }
+
+    /**
+     * Reloads the properties from the specified path, which becomes the properties file of this instance.
+     * <p>
+     * If the file does not exist, it is created with the current values. If this method throws an exception,
+     * the previous file and values are kept.
+     * </p>
      *
      * @param path
      *            The path to the properties file.
      * @throws FileAccessException
-     *             If the file cannot be accessed or created.
+     *             If the path is {@code null} or the file cannot be accessed or created.
      */
     public synchronized void reload(final String path) {
-        final File file = new File(path);
-        if (!file.exists()) {
-            final File parentDir = file.getAbsoluteFile().getParentFile();
-            if (!parentDir.exists()) {
-                if (!parentDir.mkdirs()) {
-                    throw new FileAccessException("ECL0109", new Object[] { path });
-                }
-            } else if (!parentDir.isDirectory()) {
-                throw new FileAccessException("ECL0110", new Object[] { path });
-            }
-            propertiesFile = file;
-            store();
-        } else if (!file.isFile()) {
-            throw new FileAccessException("ECL0111", new Object[] { path });
-        } else {
-            propertiesFile = file;
+        if (path == null) {
+            throw new FileAccessException("ECL0108");
         }
-        load();
+        final File file = new File(path);
+        final boolean exists = prepareFile(file);
+        final File previousFile = propertiesFile;
+        final long previousModified = lastModified;
+        try {
+            propertiesFile = file;
+            if (!exists) {
+                store();
+            }
+            load();
+        } catch (final RuntimeException e) {
+            propertiesFile = previousFile;
+            lastModified = previousModified;
+            throw e;
+        }
     }
 
     /**
      * Checks if the properties file has been updated since the last load.
+     * <p>
+     * The file is looked at only if the check interval has passed since the last look. Before that, this method
+     * returns {@code false}. A missing file is not regarded as updated.
+     * </p>
      *
      * @return {@code true} if the file has been updated, {@code false} otherwise.
      */
     public boolean isUpdated() {
         final long now = System.currentTimeMillis();
-        if (now - lastChecked < checkInterval) {
+        final long elapsed = now - lastChecked;
+        if (elapsed >= 0 && elapsed < checkInterval) { // negative if the clock was set back
             return false;
         }
         lastChecked = now;
+        return isFileChanged();
+    }
 
+    private boolean isFileChanged() {
         final long timestamp = propertiesFile.lastModified();
-        if (timestamp <= lastModified) {
-            return false;
-        }
-
-        return true;
+        // the file can be replaced by an older one; 0 means that it is missing
+        return timestamp != 0L && timestamp != lastModified;
     }
 
     /**
@@ -211,35 +247,97 @@ public class DynamicProperties extends Properties {
      */
     public synchronized void load() {
         final Properties prop = new Properties();
+        // taken before reading, so that a write during the read is noticed by the next check
+        final long timestamp = propertiesFile.lastModified();
         try (final FileInputStream fis = new FileInputStream(propertiesFile)) {
-            lastModified = propertiesFile.lastModified();
             prop.load(fis);
         } catch (final IOException e) {
             throw new IORuntimeException(e);
+        } catch (final IllegalArgumentException e) {
+            lastModified = timestamp; // a broken file is not read again until it changes
+            throw e;
         }
+        lastModified = timestamp;
         properties = prop;
+        modified = false;
     }
 
     /**
      * Stores the properties to the file.
+     * <p>
+     * The values are written to a temporary file in the same directory, which then replaces the properties file, so that
+     * the old content is kept if writing fails. A symbolic link, the owner, the group and the POSIX permissions are kept.
+     * If the file cannot be replaced in this way (for example, the directory is read-only or the file is a mount point),
+     * it is overwritten in place.
+     * </p>
      */
     public synchronized void store() {
-        FileOutputStream fos = null;
         try {
-            fos = new FileOutputStream(propertiesFile);
-            properties.store(fos, propertiesFile.getName());
+            // a value that cannot be written fails here, before the file is touched
+            final ByteArrayOutputStream out = new ByteArrayOutputStream();
+            properties.store(out, propertiesFile.getName());
+            write(out.toByteArray());
         } catch (final IOException e) {
             throw new FileAccessException("ECL0112", new Object[] { propertiesFile.getAbsolutePath() }, e);
-        } finally {
-            if (fos != null) {
-                try {
-                    fos.close();
-                } catch (final IOException e) {
-                    // ignore
-                }
-            }
         }
         lastModified = propertiesFile.lastModified();
+        modified = false;
+    }
+
+    private void write(final byte[] data) throws IOException {
+        if (!propertiesFile.exists()) {
+            Files.write(propertiesFile.toPath(), data);
+            return;
+        }
+        final Path file = propertiesFile.toPath().toRealPath(); // keeps a symbolic link
+        // writing in place fails for a read-only file, and is the only way in a read-only directory
+        if (!Files.isWritable(file) || !Files.isWritable(file.getParent())) {
+            Files.write(file, data);
+            return;
+        }
+        final Path temp;
+        try {
+            temp = Files.createTempFile(file.getParent(), file.getFileName().toString(), ".tmp");
+        } catch (final AccessDeniedException e) {
+            Files.write(file, data);
+            return;
+        }
+        try {
+            if (!writeCopy(file, temp, data) || !replace(temp, file)) {
+                Files.write(file, data);
+            }
+        } finally {
+            temp.toFile().delete(); // nothing to delete after a successful rename
+        }
+    }
+
+    private static boolean writeCopy(final Path file, final Path temp, final byte[] data) throws IOException {
+        try {
+            // starts as a copy, which keeps what cannot be set one by one, such as a POSIX ACL
+            Files.copy(file, temp, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.COPY_ATTRIBUTES);
+        } catch (final AccessDeniedException e) {
+            return false; // e.g. a file that can be written but not read
+        }
+        // flushed before the rename, so that a crash does not leave an empty file
+        Files.write(temp, data, StandardOpenOption.WRITE, StandardOpenOption.TRUNCATE_EXISTING, StandardOpenOption.SYNC);
+        return true;
+    }
+
+    private static boolean replace(final Path temp, final Path file) {
+        try {
+            final PosixFileAttributeView view = Files.getFileAttributeView(temp, PosixFileAttributeView.class);
+            if (view != null) {
+                final PosixFileAttributes attributes = Files.readAttributes(file, PosixFileAttributes.class);
+                view.setOwner(attributes.owner());
+                view.setGroup(attributes.group());
+                view.setPermissions(attributes.permissions());
+            }
+            Files.move(temp, file, StandardCopyOption.ATOMIC_MOVE);
+            return true;
+        } catch (final IOException e) {
+            // e.g. a mount point, a file open on Windows or an owner that cannot be given to the new file
+            return false;
+        }
     }
 
     /**
@@ -249,21 +347,49 @@ public class DynamicProperties extends Properties {
      */
     protected Properties getProperties() {
         if (isUpdated()) {
-            load();
+            reloadIfChanged();
         }
         return properties;
     }
 
-    @Override
-    public void clear() {
-        getProperties().clear();
+    /**
+     * Returns the properties to be modified, looking at the file regardless of the check interval. The caller holds the
+     * lock until the modification is done, so that a reload cannot drop it.
+     */
+    private Properties getPropertiesForUpdate() {
+        // only before the first of several modifications, so that a reload cannot drop the earlier ones
+        if (!modified) {
+            reloadIfChanged();
+            modified = true;
+        }
+        return properties;
+    }
+
+    private synchronized void reloadIfChanged() {
+        if (!isFileChanged()) {
+            return; // not changed, or already loaded by another thread
+        }
+        try {
+            load();
+        } catch (final IORuntimeException | IllegalArgumentException e) {
+            logger.warn("Failed to reload " + propertiesFile + ". The previous values are kept.", e);
+        }
     }
 
     @Override
-    public Object clone() {
-        final DynamicProperties dynamicProperties = new DynamicProperties(propertiesFile.getAbsolutePath());
-        dynamicProperties.checkInterval = checkInterval;
-        return dynamicProperties;
+    public synchronized void clear() {
+        getPropertiesForUpdate().clear();
+    }
+
+    /**
+     * Returns a copy which has the current values, including the ones that are not stored, and uses the same file.
+     */
+    @Override
+    public synchronized Object clone() {
+        final Properties current = getProperties();
+        final DynamicProperties copy = (DynamicProperties) super.clone();
+        copy.properties = (Properties) current.clone();
+        return copy;
     }
 
     @Override
@@ -341,28 +467,43 @@ public class DynamicProperties extends Properties {
         getProperties().list(out);
     }
 
+    /**
+     * Replaces all values with the ones read from the stream, unlike {@link Properties#load(InputStream)}, which adds
+     * them. The file is not written until {@link #store()} is called.
+     */
     @Override
     public synchronized void load(final InputStream inStream) throws IOException {
         final Properties prop = new Properties();
-        lastModified = propertiesFile.lastModified();
         prop.load(inStream);
+        lastModified = propertiesFile.lastModified();
         properties = prop;
+        modified = true;
     }
 
+    /**
+     * Replaces all values with the ones read from the reader, unlike {@link Properties#load(Reader)}, which adds them.
+     * The file is not written until {@link #store()} is called.
+     */
     @Override
     public synchronized void load(final Reader reader) throws IOException {
         final Properties prop = new Properties();
-        lastModified = propertiesFile.lastModified();
         prop.load(reader);
+        lastModified = propertiesFile.lastModified();
         properties = prop;
+        modified = true;
     }
 
+    /**
+     * Replaces all values with the ones read from the XML document, unlike {@link Properties#loadFromXML(InputStream)},
+     * which adds them. The file is not written until {@link #store()} is called.
+     */
     @Override
     public synchronized void loadFromXML(final InputStream in) throws IOException, InvalidPropertiesFormatException {
         final Properties prop = new Properties();
-        lastModified = propertiesFile.lastModified();
         prop.loadFromXML(in);
+        lastModified = propertiesFile.lastModified();
         properties = prop;
+        modified = true;
     }
 
     @Override
@@ -371,28 +512,37 @@ public class DynamicProperties extends Properties {
     }
 
     @Override
-    public Object put(final Object key, final Object value) {
-        return getProperties().put(key, value);
+    public synchronized Object put(final Object key, final Object value) {
+        return getPropertiesForUpdate().put(key, value);
     }
 
     @Override
-    public void putAll(final Map<? extends Object, ? extends Object> t) {
-        getProperties().putAll(t);
+    public synchronized void putAll(final Map<? extends Object, ? extends Object> t) {
+        getPropertiesForUpdate().putAll(t);
     }
 
     @Override
-    public Object remove(final Object key) {
-        return getProperties().remove(key);
+    public synchronized Object remove(final Object key) {
+        return getPropertiesForUpdate().remove(key);
     }
 
+    /**
+     * Not supported.
+     *
+     * @deprecated always throws {@link UnsupportedOperationException}; use {@link #store(OutputStream, String)}.
+     */
+    @Deprecated(since = "0.8.0", forRemoval = false)
     @Override
     public void save(final OutputStream out, final String comments) {
         throw new UnsupportedOperationException("Unsupported operation.");
     }
 
+    /**
+     * Sets a value, after loading the file if it has changed. The file is not written until {@link #store()} is called.
+     */
     @Override
-    public Object setProperty(final String key, final String value) {
-        return getProperties().setProperty(key, value);
+    public synchronized Object setProperty(final String key, final String value) {
+        return getPropertiesForUpdate().setProperty(key, value);
     }
 
     @Override
@@ -446,49 +596,51 @@ public class DynamicProperties extends Properties {
     }
 
     @Override
-    public void replaceAll(final BiFunction<? super Object, ? super Object, ? extends Object> function) {
-        getProperties().replaceAll(function);
+    public synchronized void replaceAll(final BiFunction<? super Object, ? super Object, ? extends Object> function) {
+        getPropertiesForUpdate().replaceAll(function);
     }
 
     @Override
-    public Object putIfAbsent(final Object key, final Object value) {
-        return getProperties().putIfAbsent(key, value);
+    public synchronized Object putIfAbsent(final Object key, final Object value) {
+        return getPropertiesForUpdate().putIfAbsent(key, value);
     }
 
     @Override
-    public boolean remove(final Object key, final Object value) {
-        return getProperties().remove(key, value);
+    public synchronized boolean remove(final Object key, final Object value) {
+        return getPropertiesForUpdate().remove(key, value);
     }
 
     @Override
-    public boolean replace(final Object key, final Object oldValue, final Object newValue) {
-        return getProperties().replace(key, oldValue, newValue);
+    public synchronized boolean replace(final Object key, final Object oldValue, final Object newValue) {
+        return getPropertiesForUpdate().replace(key, oldValue, newValue);
     }
 
     @Override
-    public Object replace(final Object key, final Object value) {
-        return getProperties().replace(key, value);
+    public synchronized Object replace(final Object key, final Object value) {
+        return getPropertiesForUpdate().replace(key, value);
     }
 
     @Override
-    public Object computeIfAbsent(final Object key, final Function<? super Object, ? extends Object> mappingFunction) {
-        return getProperties().computeIfAbsent(key, mappingFunction);
+    public synchronized Object computeIfAbsent(final Object key, final Function<? super Object, ? extends Object> mappingFunction) {
+        return getPropertiesForUpdate().computeIfAbsent(key, mappingFunction);
     }
 
     @Override
-    public Object computeIfPresent(final Object key, final BiFunction<? super Object, ? super Object, ? extends Object> remappingFunction) {
-        return getProperties().computeIfPresent(key, remappingFunction);
-    }
-
-    @Override
-    public Object compute(final Object key, final BiFunction<? super Object, ? super Object, ? extends Object> remappingFunction) {
-        return getProperties().compute(key, remappingFunction);
-    }
-
-    @Override
-    public Object merge(final Object key, final Object value,
+    public synchronized Object computeIfPresent(final Object key,
             final BiFunction<? super Object, ? super Object, ? extends Object> remappingFunction) {
-        return getProperties().merge(key, value, remappingFunction);
+        return getPropertiesForUpdate().computeIfPresent(key, remappingFunction);
+    }
+
+    @Override
+    public synchronized Object compute(final Object key,
+            final BiFunction<? super Object, ? super Object, ? extends Object> remappingFunction) {
+        return getPropertiesForUpdate().compute(key, remappingFunction);
+    }
+
+    @Override
+    public synchronized Object merge(final Object key, final Object value,
+            final BiFunction<? super Object, ? super Object, ? extends Object> remappingFunction) {
+        return getPropertiesForUpdate().merge(key, value, remappingFunction);
     }
 
     /**

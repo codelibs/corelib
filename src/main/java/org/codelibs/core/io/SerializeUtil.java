@@ -38,8 +38,15 @@ import org.codelibs.core.exception.IORuntimeException;
  * </p>
  * <p>
  * The default filter allows common safe classes like primitives, arrays, String,
- * Number types, collections, and classes in the org.codelibs package. For custom
- * requirements, use the overloaded methods that accept a custom filter.
+ * Number types, collections, and classes in the org.codelibs package (including
+ * subpackages). For custom requirements, use the overloaded methods that accept a
+ * custom filter.
+ * </p>
+ * <p>
+ * The filters limit the size and the depth of a payload, but that does <em>not</em>
+ * make untrusted input safe: nested hash-based collections can take practically
+ * unlimited CPU time. For untrusted data, use a narrow allowlist without
+ * hash-based collections, or a data format such as JSON.
  * </p>
  *
  * @author higa
@@ -71,20 +78,26 @@ public abstract class SerializeUtil {
      * This helps prevent deserialization attacks by restricting which classes can be instantiated.
      */
     private static final Set<String> DEFAULT_ALLOWED_PATTERNS =
-            Set.of("java.lang.*", "java.util.*", "java.time.*", "java.math.*", "org.codelibs.*", "[*" // Allow arrays
-            );
+            Set.of("java.lang.*", "java.util.*", "java.time.*", "java.math.*", "org.codelibs.*");
 
     /**
      * Default ObjectInputFilter that only allows safe classes to be deserialized.
      * <p>
      * In addition to the class allowlist, this filter enforces resource limits
      * ({@link #MAX_DEPTH}, {@link #MAX_REFERENCES}, {@link #MAX_STREAM_BYTES},
-     * {@link #MAX_ARRAY_LENGTH}) so that a payload composed solely of allowed
-     * classes cannot exhaust memory or CPU during deserialization.
+     * {@link #MAX_ARRAY_LENGTH}), which bound the size and the depth of a payload.
+     * </p>
+     * <p>
+     * These limits do <em>not</em> make untrusted input safe: a small payload made only of allowed classes, such as
+     * nested hash sets, can still take practically unlimited CPU time to deserialize. For untrusted data, use a narrow
+     * allowlist without hash-based collections, or a data format such as JSON.
      * </p>
      * This filter rejects potentially dangerous classes while allowing common safe types.
      */
-    private static final ObjectInputFilter DEFAULT_FILTER = filterInfo -> {
+    private static final ObjectInputFilter DEFAULT_FILTER = filterInfo -> checkInput(filterInfo, DEFAULT_ALLOWED_PATTERNS);
+
+    /** Rejects what exceeds the resource limits or whose class matches none of the patterns. */
+    private static ObjectInputFilter.Status checkInput(final ObjectInputFilter.FilterInfo filterInfo, final Set<String> allowedPatterns) {
         // Defense-in-depth: reject payloads that exceed resource limits even when
         // every class in the payload is otherwise allowed.
         if (filterInfo.depth() > MAX_DEPTH || filterInfo.references() > MAX_REFERENCES || filterInfo.streamBytes() > MAX_STREAM_BYTES
@@ -97,18 +110,16 @@ public abstract class SerializeUtil {
             return ObjectInputFilter.Status.UNDECIDED;
         }
 
-        final String className = serialClass.getName();
-
-        // Allow primitive types and their wrappers
+        // Allow primitive types and arrays; the elements of an array are checked on their own.
         if (serialClass.isPrimitive() || serialClass.isArray()) {
             return ObjectInputFilter.Status.ALLOWED;
         }
 
         // Check against allowed patterns
-        for (String allowedPattern : DEFAULT_ALLOWED_PATTERNS) {
+        final String className = serialClass.getName();
+        for (final String allowedPattern : allowedPatterns) {
             if (allowedPattern.endsWith("*")) {
-                String prefix = allowedPattern.substring(0, allowedPattern.length() - 1);
-                if (className.startsWith(prefix)) {
+                if (className.startsWith(allowedPattern.substring(0, allowedPattern.length() - 1))) {
                     return ObjectInputFilter.Status.ALLOWED;
                 }
             } else if (className.equals(allowedPattern)) {
@@ -118,7 +129,7 @@ public abstract class SerializeUtil {
 
         // Reject everything else
         return ObjectInputFilter.Status.REJECTED;
-    };
+    }
 
     /**
      * Tests if the object can be serialized.
@@ -225,7 +236,14 @@ public abstract class SerializeUtil {
      * Creates a custom filter that allows only the specified class patterns.
      * <p>
      * Patterns can be exact class names or use wildcards with '*' at the end.
-     * For example: "com.example.*" allows all classes in the com.example package.
+     * For example: "com.example.*" allows all classes in the com.example package and its subpackages.
+     * The set is copied, so changing it afterwards does not change the filter.
+     * </p>
+     * <p>
+     * The filter also rejects a payload whose object graph is deeper than 100, has more than 1,000,000 references,
+     * is longer than 100 MB or declares an array with more than 1,000,000 elements. For other limits, use for example
+     * {@code ObjectInputFilter.Config.createFilter("maxdepth=..;maxarray=..;com.example.**;!*")}.
+     * These limits do not make untrusted input safe.
      * </p>
      *
      * @param allowedPatterns the patterns of classes to allow
@@ -234,34 +252,8 @@ public abstract class SerializeUtil {
     public static ObjectInputFilter createCustomFilter(final Set<String> allowedPatterns) {
         assertArgumentNotNull("allowedPatterns", allowedPatterns);
 
-        return filterInfo -> {
-            final Class<?> serialClass = filterInfo.serialClass();
-            if (serialClass == null) {
-                return ObjectInputFilter.Status.UNDECIDED;
-            }
-
-            final String className = serialClass.getName();
-
-            // Allow primitive types and their wrappers
-            if (serialClass.isPrimitive() || serialClass.isArray()) {
-                return ObjectInputFilter.Status.ALLOWED;
-            }
-
-            // Check against allowed patterns
-            for (String allowedPattern : allowedPatterns) {
-                if (allowedPattern.endsWith("*")) {
-                    String prefix = allowedPattern.substring(0, allowedPattern.length() - 1);
-                    if (className.startsWith(prefix)) {
-                        return ObjectInputFilter.Status.ALLOWED;
-                    }
-                } else if (className.equals(allowedPattern)) {
-                    return ObjectInputFilter.Status.ALLOWED;
-                }
-            }
-
-            // Reject everything else
-            return ObjectInputFilter.Status.REJECTED;
-        };
+        final Set<String> patterns = Set.copyOf(allowedPatterns);
+        return filterInfo -> checkInput(filterInfo, patterns);
     }
 
 }

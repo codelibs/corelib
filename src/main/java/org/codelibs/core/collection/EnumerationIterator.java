@@ -30,10 +30,13 @@ import org.codelibs.core.exception.ClUnsupportedOperationException;
  */
 public class EnumerationIterator<T> implements Iterator<T> {
 
-    private Enumeration<T> enumeration = null;
+    private final Enumeration<T> enumeration;
 
     /**
      * Returns an {@link Iterable} that wraps an {@link Enumeration} for use in a for-each statement.
+     * <p>
+     * The {@link Iterable} can be iterated only once, because the enumeration is consumed.
+     * </p>
      *
      * @param <T> the element type
      * @param enumeration the enumeration (must not be {@literal null})
@@ -42,14 +45,16 @@ public class EnumerationIterator<T> implements Iterator<T> {
     public static <T> Iterable<T> iterable(final Enumeration<T> enumeration) {
         assertArgumentNotNull("enumeration", enumeration);
 
-        return () -> new EnumerationIterator<>(enumeration);
+        return enumeration::asIterator;
     }
 
     /**
      * Constructs an instance of an {@link Iterator} wrapping an {@link Enumeration}.
      *
      * @param enumeration the enumeration (must not be {@literal null})
+     * @deprecated Use {@link Enumeration#asIterator()}.
      */
+    @Deprecated(since = "0.8.0", forRemoval = false)
     public EnumerationIterator(final Enumeration<T> enumeration) {
         assertArgumentNotNull("enumeration", enumeration);
         this.enumeration = enumeration;

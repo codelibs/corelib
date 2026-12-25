@@ -23,6 +23,8 @@ import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
 import java.net.URL;
+import java.net.URLDecoder;
+import java.nio.charset.StandardCharsets;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipFile;
 
@@ -104,7 +106,8 @@ public abstract class ZipFileUtil {
      * Creates and returns a <code>ZipFile</code> for reading the Zip file specified by the URL.
      *
      * @param zipUrl
-     *            URL pointing to the Zip file. Must not be {@literal null}.
+     *            URL pointing to the Zip file, either a <code>file:</code> URL or a URL such as
+     *            <code>zip:/path/to.zip!/</code>. Must not be {@literal null}.
      * @return A <code>ZipFile</code> for reading the specified Zip file.
      */
     public static ZipFile toZipFile(final URL zipUrl) {
@@ -117,17 +120,23 @@ public abstract class ZipFileUtil {
      * Returns the path of the Zip file specified by the URL.
      *
      * @param zipUrl
-     *            URL pointing to the Zip file. Must not be {@literal null}.
+     *            URL pointing to the Zip file, either a <code>file:</code> URL or a URL such as
+     *            <code>zip:/path/to.zip!/</code>. Must not be {@literal null}.
      * @return The path of the Zip file specified by the URL.
      */
     public static String toZipFilePath(final URL zipUrl) {
         assertArgumentNotNull("zipUrl", zipUrl);
 
+        // a '!' in a file: URL is part of the file name
+        if ("file".equals(zipUrl.getProtocol())) {
+            return FileUtil.getCanonicalPath(URLUtil.toFile(zipUrl));
+        }
         final String urlString = zipUrl.getPath();
         final int pos = urlString.lastIndexOf('!');
-        final String zipFilePath = urlString.substring(0, pos);
-        // Preserve a literal '+' in the path (URLUtil.decode would turn it into a space).
-        final File zipFile = new File(URLUtil.decode(zipFilePath.replace("+", "%2B"), "UTF8"));
+        final String zipFilePath = pos < 0 ? urlString : urlString.substring(0, pos);
+        assertArgumentNotEmpty("zipFilePath", zipFilePath);
+        // Preserve a literal '+' in the path (URLDecoder.decode would turn it into a space).
+        final File zipFile = new File(URLDecoder.decode(zipFilePath.replace("+", "%2B"), StandardCharsets.UTF_8));
         return FileUtil.getCanonicalPath(zipFile);
     }
 
@@ -139,7 +148,10 @@ public abstract class ZipFileUtil {
      *
      * @param zipFile
      *            Zip file. Must not be {@literal null}.
+     * @deprecated {@link ZipFile} is closeable: use try-with-resources or
+     *             {@link org.codelibs.core.io.CloseableUtil#close(java.io.Closeable)}.
      */
+    @Deprecated(since = "0.8.0", forRemoval = false)
     public static void close(final ZipFile zipFile) {
         assertArgumentNotNull("zipFile", zipFile);
 

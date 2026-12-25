@@ -29,7 +29,9 @@ import java.util.NoSuchElementException;
  *
  * @author higa
  * @param <E> the element type
+ * @deprecated Use {@link java.util.LinkedList} or {@link java.util.ArrayDeque}.
  */
+@Deprecated(since = "0.8.0", forRemoval = false)
 public class SLinkedList<E> implements Cloneable, Externalizable {
 
     static final long serialVersionUID = 1L;
@@ -219,6 +221,10 @@ public class SLinkedList<E> implements Cloneable, Externalizable {
      * Empties the list.
      */
     public void clear() {
+        // entries held by the caller must not change the size any more
+        for (Entry e = header.next; e != header; e = e.next) {
+            e.removed = true;
+        }
         header.next = header;
         header.previous = header;
         size = 0;
@@ -373,6 +379,9 @@ public class SLinkedList<E> implements Cloneable, Externalizable {
         /** The previous entry */
         protected Entry previous;
 
+        /** {@literal true} once the entry has been removed from the list */
+        private boolean removed;
+
         Entry(final E element, final Entry next, final Entry previous) {
             this.element = element;
             this.next = next;
@@ -413,9 +422,13 @@ public class SLinkedList<E> implements Cloneable, Externalizable {
         }
 
         /**
-         * Removes the element.
+         * Removes the element. Does nothing if this entry has already been removed.
          */
         public void remove() {
+            if (removed) {
+                return;
+            }
+            removed = true;
             previous.next = next;
             next.previous = previous;
             --size;

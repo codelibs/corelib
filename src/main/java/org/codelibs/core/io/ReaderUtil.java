@@ -26,6 +26,10 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.io.Reader;
+import java.io.UnsupportedEncodingException;
+import java.nio.charset.Charset;
+import java.nio.charset.IllegalCharsetNameException;
+import java.nio.charset.UnsupportedCharsetException;
 
 import org.codelibs.core.exception.IORuntimeException;
 
@@ -66,7 +70,8 @@ public abstract class ReaderUtil {
     }
 
     /**
-     * Creates a {@link Reader} to read from a file with the default encoding.
+     * Creates a {@link Reader} to read from a file with the default charset
+     * ({@link java.nio.charset.Charset#defaultCharset()}, UTF-8 unless overridden).
      *
      * @param file
      *            the file (must not be {@literal null})
@@ -95,8 +100,10 @@ public abstract class ReaderUtil {
         assertArgumentNotNull("file", file);
         assertArgumentNotEmpty("encoding", encoding);
 
+        // Resolve the charset first so that an unknown encoding does not leave the file open.
+        final Charset charset = toCharset(encoding);
         try {
-            return new InputStreamReader(new FileInputStream(file), encoding);
+            return new InputStreamReader(new FileInputStream(file), charset);
         } catch (final IOException e) {
             throw new IORuntimeException(e);
         }
@@ -136,6 +143,15 @@ public abstract class ReaderUtil {
         final StringBuilder buf = new StringBuilder(BUF_SIZE);
         CopyUtil.copy(reader, buf);
         return new String(buf);
+    }
+
+    /** Returns the charset, reporting an unknown name in the same way as the stream constructors do. */
+    static Charset toCharset(final String encoding) {
+        try {
+            return Charset.forName(encoding);
+        } catch (final IllegalCharsetNameException | UnsupportedCharsetException e) {
+            throw new IORuntimeException(new UnsupportedEncodingException(encoding));
+        }
     }
 
 }

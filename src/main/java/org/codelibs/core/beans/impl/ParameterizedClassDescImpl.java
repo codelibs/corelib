@@ -17,7 +17,12 @@ package org.codelibs.core.beans.impl;
 
 import static org.codelibs.core.misc.AssertionUtil.assertArgumentNotNull;
 
+import java.lang.reflect.Type;
+import java.lang.reflect.TypeVariable;
+import java.util.Map;
+
 import org.codelibs.core.beans.ParameterizedClassDesc;
+import org.codelibs.core.lang.GenericsUtil;
 
 /**
  * Implementation class of {@link ParameterizedClassDesc}.
@@ -95,6 +100,34 @@ public class ParameterizedClassDescImpl implements ParameterizedClassDesc {
      */
     public void setArguments(final ParameterizedClassDesc[] arguments) {
         this.arguments = arguments;
+    }
+
+    /**
+     * Returns the class that the described type gives to a type parameter of {@code target}, following the type
+     * hierarchy. A subclass of {@code Map} or {@code Collection} need not declare the type parameters of the interface.
+     *
+     * @param desc
+     *            the description of a parameterized type
+     * @param target
+     *            the class or interface that declares the type parameter
+     * @param index
+     *            the position of the type parameter of {@code target}
+     * @return the class, or {@literal null} if the described type is not a subtype of {@code target}
+     */
+    static Class<?> getTypeArgumentClass(final ParameterizedClassDesc desc, final Class<?> target, final int index) {
+        final Class<?> rawClass = desc.getRawClass();
+        if (!target.isAssignableFrom(rawClass)) {
+            return null;
+        }
+        final Map<TypeVariable<?>, Type> map = GenericsUtil.getTypeVariableMap(rawClass);
+        final TypeVariable<?>[] typeParameters = rawClass.getTypeParameters();
+        final ParameterizedClassDesc[] arguments = desc.getArguments();
+        for (int i = 0; i < typeParameters.length && i < arguments.length; ++i) {
+            if (arguments[i] != null) {
+                map.put(typeParameters[i], arguments[i].getRawClass());
+            }
+        }
+        return GenericsUtil.getActualClass(target.getTypeParameters()[index], map);
     }
 
 }

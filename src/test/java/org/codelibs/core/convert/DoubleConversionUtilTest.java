@@ -15,6 +15,8 @@
  */
 package org.codelibs.core.convert;
 
+import java.util.Date;
+
 import junit.framework.TestCase;
 
 /**
@@ -49,5 +51,20 @@ public class DoubleConversionUtilTest extends TestCase {
      */
     public void testToDoubleForEmptyString() throws Exception {
         assertNull(DoubleConversionUtil.toDouble(""));
+    }
+
+    public void testToDoubleForBoolean() throws Exception {
+        assertEquals(Double.valueOf(1), DoubleConversionUtil.toDouble(Boolean.TRUE));
+        assertEquals(0d, DoubleConversionUtil.toPrimitiveDouble(Boolean.FALSE), 0);
+        assertEquals(1d, DoubleConversionUtil.toPrimitiveDouble(Boolean.TRUE), 0);
+    }
+
+    public void testToDoubleFromOtherTypes() throws Exception {
+        assertNull(DoubleConversionUtil.toDouble(null));
+        assertEquals(0d, DoubleConversionUtil.toPrimitiveDouble(null), 0);
+        assertEquals(Double.valueOf(10), DoubleConversionUtil.toDouble(Integer.valueOf(10)));
+        assertEquals(Double.valueOf(1000), DoubleConversionUtil.toDouble(new Date(1000L)));
+        assertEquals(1000d, DoubleConversionUtil.toPrimitiveDouble(new Date(1000L)), 0);
+        assertEquals(12d, DoubleConversionUtil.toPrimitiveDouble(new StringBuilder("12")), 0);
     }
 }

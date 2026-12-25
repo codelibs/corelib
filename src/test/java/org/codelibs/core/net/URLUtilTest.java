@@ -24,6 +24,8 @@ import junit.framework.TestCase;
  * @author taichi
  *
  */
+// encode, decode and the URL constructor are deprecated
+@SuppressWarnings("deprecation")
 public class URLUtilTest extends TestCase {
 
     /**
@@ -70,6 +72,26 @@ public class URLUtilTest extends TestCase {
         assertEquals(file.getAbsoluteFile(), URLUtil.toFile(new URL("file:my+project/hoge.txt")));
         // Encoded space (%20) must still decode to a space.
         assertEquals(new File("my project/hoge.txt").getAbsoluteFile(), URLUtil.toFile(new URL("file:my%20project/hoge.txt")));
+    }
+
+    /**
+     * toFile() decodes the path as UTF-8.
+     *
+     * @throws Exception
+     */
+    public void testToFileWithNonAsciiName() throws Exception {
+        assertEquals(new File("\u3042.txt").getAbsoluteFile(), URLUtil.toFile(new URL("file:%E3%81%82.txt")));
+    }
+
+    /**
+     * create() accepts what URI rejects.
+     *
+     * @throws Exception
+     */
+    public void testCreateIsLenient() throws Exception {
+        final URL url = URLUtil.create("jar:file:/tmp/a b.jar!/c/d.class");
+        assertEquals("jar:file:/tmp/a b.jar!/c/d.class", url.toExternalForm());
+        assertEquals("jar:file:/tmp/a b.jar!/c/e.class", URLUtil.create(url, "e.class").toExternalForm());
     }
 
 }
