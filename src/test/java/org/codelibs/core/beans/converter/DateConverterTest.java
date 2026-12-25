@@ -22,7 +22,11 @@ import static org.hamcrest.MatcherAssert.assertThat;
 import java.sql.Timestamp;
 import java.util.Date;
 import java.util.Locale;
+import java.util.TimeZone;
 
+import org.codelibs.core.misc.TimeZoneUtil;
+import org.junit.After;
+import org.junit.Before;
 import org.junit.Test;
 
 /**
@@ -30,6 +34,17 @@ import org.junit.Test;
  *
  */
 public class DateConverterTest {
+
+    @After
+    public void resetTimeZone() {
+        TimeZoneUtil.setDefault(null);
+    }
+
+    @Before
+    public void useJvmTimeZone() {
+        // the expected values of these tests are in the time zone of the JVM
+        TimeZoneUtil.setDefault(TimeZone::getDefault);
+    }
 
     /**
      * @throws Exception

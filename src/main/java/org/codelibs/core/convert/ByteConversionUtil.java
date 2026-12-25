@@ -15,10 +15,7 @@
  */
 package org.codelibs.core.convert;
 
-import java.text.SimpleDateFormat;
-
 import org.codelibs.core.lang.StringUtil;
-import org.codelibs.core.misc.LocaleUtil;
 import org.codelibs.core.text.DecimalFormatUtil;
 
 /**
@@ -62,8 +59,7 @@ public abstract class ByteConversionUtil {
         case Byte v -> v;
         case Number n -> narrow(n);
         case String s -> toByte(s);
-        case java.util.Date d -> pattern != null ? Byte.valueOf(new SimpleDateFormat(pattern, LocaleUtil.getDefault()).format(d))
-                : narrow(d.getTime());
+        case java.util.Date d -> pattern != null ? Byte.valueOf(TemporalConversionUtil.format(d, pattern)) : narrow(d.getTime());
         case Boolean b -> b ? (byte) 1 : (byte) 0;
         default -> toByte(o.toString());
         };

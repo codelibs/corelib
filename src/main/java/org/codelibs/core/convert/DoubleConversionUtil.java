@@ -15,10 +15,7 @@
  */
 package org.codelibs.core.convert;
 
-import java.text.SimpleDateFormat;
-
 import org.codelibs.core.lang.StringUtil;
-import org.codelibs.core.misc.LocaleUtil;
 import org.codelibs.core.text.DecimalFormatUtil;
 
 /**
@@ -60,8 +57,7 @@ public abstract class DoubleConversionUtil {
         case Double v -> v;
         case Number n -> Double.valueOf(n.doubleValue());
         case String s -> toDouble(s);
-        case java.util.Date d -> pattern != null ? Double.valueOf(new SimpleDateFormat(pattern, LocaleUtil.getDefault()).format(d))
-                : Double.valueOf(d.getTime());
+        case java.util.Date d -> pattern != null ? Double.valueOf(TemporalConversionUtil.format(d, pattern)) : Double.valueOf(d.getTime());
         case Boolean b -> b ? 1d : 0d;
         default -> toDouble(o.toString());
         };

@@ -16,10 +16,8 @@
 package org.codelibs.core.convert;
 
 import java.math.BigDecimal;
-import java.text.SimpleDateFormat;
 
 import org.codelibs.core.lang.StringUtil;
-import org.codelibs.core.misc.LocaleUtil;
 import org.codelibs.core.text.DecimalFormatUtil;
 
 /**
@@ -59,8 +57,7 @@ public abstract class BigDecimalConversionUtil {
         return switch (o) {
         case null -> null;
         case BigDecimal dec -> dec;
-        case java.util.Date d -> new BigDecimal(
-                pattern != null ? new SimpleDateFormat(pattern, LocaleUtil.getDefault()).format(d) : Long.toString(d.getTime()));
+        case java.util.Date d -> new BigDecimal(pattern != null ? TemporalConversionUtil.format(d, pattern) : Long.toString(d.getTime()));
         case Boolean b -> b ? BigDecimal.ONE : BigDecimal.ZERO;
         case String s -> StringUtil.isEmpty(s) ? null : normalize(parse(s));
         default -> normalize(new BigDecimal(o.toString()));

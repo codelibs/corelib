@@ -21,6 +21,7 @@ import static org.codelibs.core.misc.AssertionUtil.assertArgumentNotNull;
 import java.io.File;
 import java.nio.file.Path;
 import java.util.HashSet;
+import java.util.Locale;
 import java.util.Set;
 import java.util.jar.JarEntry;
 import java.util.jar.JarFile;
@@ -102,7 +103,7 @@ public abstract class ClassTraversalUtil {
         assertArgumentNotNull("jarFile", jarFile);
         assertArgumentNotNull("handler", handler);
 
-        if (jarFile.getName().toLowerCase().endsWith(WAR_FILE_EXTENSION)) {
+        if (jarFile.getName().toLowerCase(Locale.ROOT).endsWith(WAR_FILE_EXTENSION)) {
             forEach(jarFile, WEB_INF_CLASSES_PATH, handler);
         } else {
             forEach(jarFile, "", handler);

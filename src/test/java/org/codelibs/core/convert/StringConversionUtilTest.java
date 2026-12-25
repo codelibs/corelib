@@ -28,6 +28,7 @@ import junit.framework.TestCase;
  *
  */
 public class StringConversionUtilTest extends TestCase {
+
     /**
      * @throws Exception
      */
@@ -95,7 +96,7 @@ public class StringConversionUtilTest extends TestCase {
             final Date date = java.sql.Date.valueOf("2020-01-02");
             final String datePattern = DateConversionUtil.getMediumPattern();
             final String dateString = StringConversionUtil.toString(date, datePattern);
-            assertEquals(date.getTime(), DateConversionUtil.toDate(dateString, datePattern).getTime());
+            assertEquals(date.getTime(), DateConversionUtil.toSqlDate(dateString, datePattern).getTime());
 
             final Time time = Time.valueOf("13:34:56");
             final String timePattern = TimeConversionUtil.getMediumPattern();

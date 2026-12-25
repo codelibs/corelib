@@ -41,6 +41,7 @@ import java.util.TimeZone;
 import org.codelibs.core.exception.NullArgumentException;
 import org.codelibs.core.exception.ParseRuntimeException;
 import org.codelibs.core.misc.LocaleUtil;
+import org.codelibs.core.misc.TimeZoneUtil;
 import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
@@ -52,11 +53,14 @@ public class TimestampConversionUtilTest {
 
     @Before
     public void setUp() throws Exception {
+        // the expected values of these tests are in the time zone of the JVM
+        TimeZoneUtil.setDefault(TimeZone::getDefault);
         LocaleUtil.setDefault(() -> Locale.JAPANESE);
     }
 
     @After
     public void tearDown() throws Exception {
+        TimeZoneUtil.setDefault(null);
         LocaleUtil.setDefault(null);
     }
 
@@ -422,15 +426,13 @@ public class TimestampConversionUtilTest {
     }
 
     /**
-     * A timestamp in the JDBC escape format that does not exist is rejected, not moved to the next day or month.
+     * A value of the JDBC escape format that is out of range rolls over, as in {@link java.sql.Timestamp#valueOf(String)}.
      */
     @Test
-    public void testToTimestamp_JdbcEscapeFormatIsStrict() {
-        for (final String value : new String[] { "2027-02-30 10:00:00", "2027-01-02 24:00:00", "2027-01-02 10:00:60" }) {
-            assertThrows(ParseRuntimeException.class, () -> TimestampConversionUtil.toSqlTimestamp(value));
-        }
-        for (final String value : new String[] { "2027-01-02 10:00:00", " 2027-01-02 10:00:00.123456789 " }) {
+    public void testToTimestamp_JdbcEscapeFormatRollsOver() {
+        for (final String value : new String[] { "2027-02-30 10:00:00", "2027-01-02 24:00:00", " 2027-01-02 10:00:00.123456789 " }) {
             assertThat(TimestampConversionUtil.toSqlTimestamp(value), is(java.sql.Timestamp.valueOf(value)));
+            assertThat(TimestampConversionUtil.toDate(value).getTime(), is(java.sql.Timestamp.valueOf(value).getTime()));
         }
     }
 }

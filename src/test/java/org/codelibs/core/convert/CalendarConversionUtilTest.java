@@ -29,6 +29,7 @@ import java.util.TimeZone;
 import org.codelibs.core.exception.NullArgumentException;
 import org.codelibs.core.exception.ParseRuntimeException;
 import org.codelibs.core.misc.LocaleUtil;
+import org.codelibs.core.misc.TimeZoneUtil;
 import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
@@ -44,6 +45,8 @@ public class CalendarConversionUtilTest {
      */
     @Before
     public void setUp() throws Exception {
+        // the expected values of these tests are in the time zone of the JVM
+        TimeZoneUtil.setDefault(TimeZone::getDefault);
         TimeZone.setDefault(TimeZone.getTimeZone("GMT"));
     }
 
@@ -52,6 +55,7 @@ public class CalendarConversionUtilTest {
      */
     @After
     public void tearDown() throws Exception {
+        TimeZoneUtil.setDefault(null);
         TimeZone.setDefault(null);
     }
 

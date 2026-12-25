@@ -42,6 +42,7 @@ import java.time.ZonedDateTime;
 import java.util.Calendar;
 import java.util.Date;
 import java.util.Set;
+import java.util.TimeZone;
 
 import javax.tools.ToolProvider;
 
@@ -53,6 +54,9 @@ import org.codelibs.core.beans.impl.sub.MogeBeanFactory;
 import org.codelibs.core.exception.BeanMethodSetAccessibleFailureException;
 import org.codelibs.core.exception.ClIllegalArgumentException;
 import org.codelibs.core.exception.IllegalPropertyRuntimeException;
+import org.codelibs.core.misc.TimeZoneUtil;
+import org.junit.After;
+import org.junit.Before;
 import org.junit.Rule;
 import org.junit.Test;
 import org.junit.rules.TemporaryFolder;
@@ -62,6 +66,17 @@ import org.junit.rules.TemporaryFolder;
  *
  */
 public class PropertyDescImplTest {
+
+    @After
+    public void resetTimeZone() {
+        TimeZoneUtil.setDefault(null);
+    }
+
+    @Before
+    public void useJvmTimeZone() {
+        // the expected values of these tests are in the time zone of the JVM
+        TimeZoneUtil.setDefault(TimeZone::getDefault);
+    }
 
     /** */
     @Rule

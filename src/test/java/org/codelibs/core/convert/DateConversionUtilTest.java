@@ -36,9 +36,11 @@ import java.time.ZoneOffset;
 import java.util.Calendar;
 import java.util.Date;
 import java.util.Locale;
+import java.util.TimeZone;
 
 import org.codelibs.core.exception.ParseRuntimeException;
 import org.codelibs.core.misc.LocaleUtil;
+import org.codelibs.core.misc.TimeZoneUtil;
 import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
@@ -50,11 +52,14 @@ public class DateConversionUtilTest {
 
     @Before
     public void setUp() throws Exception {
+        // the expected values of these tests are in the time zone of the JVM
+        TimeZoneUtil.setDefault(TimeZone::getDefault);
         LocaleUtil.setDefault(() -> Locale.JAPANESE);
     }
 
     @After
     public void tearDown() throws Exception {
+        TimeZoneUtil.setDefault(null);
         LocaleUtil.setDefault(null);
     }
 
@@ -472,14 +477,12 @@ public class DateConversionUtilTest {
     }
 
     /**
-     * A date in the JDBC escape format that does not exist is rejected, not moved to the next month.
+     * A value of the JDBC escape format that is out of range rolls over, as in {@link java.sql.Date#valueOf(String)}.
      */
     @Test
-    public void testToDate_JdbcEscapeFormatIsStrict() {
-        for (final String date : new String[] { "2027-02-30", "2027-04-31", "2027-13-01" }) {
-            assertThat(toSqlDateJdbcEscape(date), is(nullValue()));
-            assertThrows(ParseRuntimeException.class, () -> toDate(date));
-        }
-        assertThat(toSqlDateJdbcEscape("2028-2-29"), is(java.sql.Date.valueOf("2028-02-29")));
+    public void testToDate_JdbcEscapeFormatRollsOver() {
+        assertThat(toSqlDate("2027-02-30"), is(java.sql.Date.valueOf("2027-03-02")));
+        assertThat(toDate("2027-02-30"), is(toDate("2027-03-02")));
+        assertThrows(ParseRuntimeException.class, () -> toDate("2027-13-01")); // not the format at all
     }
 }

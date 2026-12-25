@@ -22,6 +22,8 @@ import java.util.Locale;
 import java.util.TimeZone;
 
 import org.codelibs.core.exception.ParseRuntimeException;
+import org.codelibs.core.misc.LocaleUtil;
+import org.codelibs.core.misc.TimeZoneUtil;
 
 /**
  * Utility class for conversions related to {@link Calendar}.
@@ -70,7 +72,8 @@ public abstract class CalendarConversionUtil {
     }
 
     /**
-     * Converts to a {@link Calendar} with the local {@link TimeZone} and {@link Locale}.
+     * Converts to a {@link Calendar} with the default time zone of {@link TimeZoneUtil} (UTC unless changed) and the default locale of
+     * {@link LocaleUtil}.
      *
      * @param calendar
      *            {@link Calendar}
@@ -78,7 +81,7 @@ public abstract class CalendarConversionUtil {
      */
     public static Calendar localize(final Calendar calendar) {
         assertArgumentNotNull("calendar", calendar);
-        final Calendar localCalendar = Calendar.getInstance();
+        final Calendar localCalendar = Calendar.getInstance(TimeZoneUtil.getDefault(), LocaleUtil.getDefault());
         localCalendar.setTimeInMillis(calendar.getTimeInMillis());
         return localCalendar;
     }

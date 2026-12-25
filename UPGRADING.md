@@ -25,10 +25,11 @@
 #### Conversion
 
 - Dates and numbers formatted with a pattern use `LocaleUtil.getDefault()` (English by default), not the JVM locale.
+- Dates and times without an offset are read and written in UTC, not in the JVM time zone. This covers strings, `LocalDate` and `LocalDateTime` values, and `Calendar` results. Call `TimeZoneUtil.setDefault(TimeZone::getDefault)` to keep the old behavior. `java.sql.Date`, `Time` and `Timestamp` still hold the date and time of the JVM time zone, so converting a `java.util.Date` to one of them keeps the instant, not the date.
+- `NumberConverter` takes the currency of `LocaleUtil.getDefault()` only. The default, English, has no country and so no currency symbol.
 - Parsing with the locale's own date and time formats is strict: impossible values and wrong weekdays throw `ParseRuntimeException`. Patterns passed by the caller stay lenient.
 - An ordinary space is accepted where the locale pattern has a no-break space, for example before AM/PM.
-- `24:00` is rejected, as other impossible values are.
-- The JDBC escape format is strict too: `2027-02-30` or `25:00:00` throws `ParseRuntimeException` instead of moving to the next month or day.
+- `24:00` without seconds is rejected, as other impossible values are. `24:00:00`, the JDBC escape format, rolls over as before.
 - `DateConversionUtil.toDate` returns a `java.util.Date`, not a `java.sql.Date`, for `yyyy-MM-dd`.
 - Booleans: `""` is `null` (`false` for the primitive methods), not `TRUE`. Every non-zero number is `true`. A `Boolean` converts to `1.0` or `0.0` for `float` and `double` instead of throwing.
 - A number out of range for `byte`, `short`, `int` or `long` throws `NumberFormatException` instead of being truncated.

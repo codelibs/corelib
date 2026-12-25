@@ -39,15 +39,30 @@ import java.time.ZonedDateTime;
 import java.time.format.DateTimeParseException;
 import java.util.Calendar;
 import java.util.Date;
+import java.util.TimeZone;
 
 import org.codelibs.core.exception.NullArgumentException;
 import org.codelibs.core.exception.ParseRuntimeException;
+import org.codelibs.core.misc.TimeZoneUtil;
+import org.junit.After;
+import org.junit.Before;
 import org.junit.Test;
 
 /**
  * @author shinsuke
  */
 public class TemporalConversionUtilTest {
+
+    @After
+    public void resetTimeZone() {
+        TimeZoneUtil.setDefault(null);
+    }
+
+    @Before
+    public void useJvmTimeZone() {
+        // the expected values of these tests are in the time zone of the JVM
+        TimeZoneUtil.setDefault(TimeZone::getDefault);
+    }
 
     /** Fixed reference instant used across the tests: 2010-09-07T06:05:04Z. */
     private static final Instant INSTANT = Instant.parse("2010-09-07T06:05:04Z");

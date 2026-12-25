@@ -15,10 +15,7 @@
  */
 package org.codelibs.core.convert;
 
-import java.text.SimpleDateFormat;
-
 import org.codelibs.core.lang.StringUtil;
-import org.codelibs.core.misc.LocaleUtil;
 import org.codelibs.core.text.DecimalFormatUtil;
 
 /**
@@ -62,8 +59,7 @@ public abstract class ShortConversionUtil {
         case Short v -> v;
         case Number n -> narrow(n);
         case String s -> toShort(s);
-        case java.util.Date d -> pattern != null ? Short.valueOf(new SimpleDateFormat(pattern, LocaleUtil.getDefault()).format(d))
-                : narrow(d.getTime());
+        case java.util.Date d -> pattern != null ? Short.valueOf(TemporalConversionUtil.format(d, pattern)) : narrow(d.getTime());
         case Boolean b -> b ? (short) 1 : (short) 0;
         default -> toShort(o.toString());
         };

@@ -140,7 +140,7 @@ public abstract class StringConversionUtil {
     public static String toString(final java.util.Date value, final String pattern) {
         if (value != null) {
             if (pattern != null) {
-                return new SimpleDateFormat(pattern, LocaleUtil.getDefault()).format(value);
+                return TemporalConversionUtil.format(value, pattern);
             }
             return value.toString();
         }

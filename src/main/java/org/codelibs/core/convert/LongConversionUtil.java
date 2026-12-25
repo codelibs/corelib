@@ -15,10 +15,7 @@
  */
 package org.codelibs.core.convert;
 
-import java.text.SimpleDateFormat;
-
 import org.codelibs.core.lang.StringUtil;
-import org.codelibs.core.misc.LocaleUtil;
 import org.codelibs.core.text.DecimalFormatUtil;
 
 /**
@@ -62,8 +59,7 @@ public abstract class LongConversionUtil {
         case Long l -> l;
         case Number n -> NumberConversionUtil.toLongInRange(n, Long.MIN_VALUE, Long.MAX_VALUE);
         case String s -> toLong(s);
-        case java.util.Date d -> pattern != null ? Long.valueOf(new SimpleDateFormat(pattern, LocaleUtil.getDefault()).format(d))
-                : d.getTime();
+        case java.util.Date d -> pattern != null ? Long.valueOf(TemporalConversionUtil.format(d, pattern)) : d.getTime();
         case Boolean b -> b ? 1L : 0L;
         default -> toLong(o.toString());
         };
@@ -103,8 +99,7 @@ public abstract class LongConversionUtil {
         case null -> 0L;
         case Number n -> NumberConversionUtil.toLongInRange(n, Long.MIN_VALUE, Long.MAX_VALUE);
         case String s -> toPrimitiveLong(s);
-        case java.util.Date d -> pattern != null ? Long.parseLong(new SimpleDateFormat(pattern, LocaleUtil.getDefault()).format(d))
-                : d.getTime();
+        case java.util.Date d -> pattern != null ? Long.parseLong(TemporalConversionUtil.format(d, pattern)) : d.getTime();
         case Boolean b -> b ? 1L : 0L;
         default -> toPrimitiveLong(o.toString());
         };

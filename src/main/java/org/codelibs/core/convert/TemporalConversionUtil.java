@@ -19,6 +19,8 @@ import static org.codelibs.core.lang.StringUtil.isEmpty;
 import static org.codelibs.core.misc.AssertionUtil.assertArgumentNotNull;
 
 import java.sql.Timestamp;
+import java.text.ParsePosition;
+import java.text.SimpleDateFormat;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -30,8 +32,13 @@ import java.time.ZonedDateTime;
 import java.time.format.DateTimeParseException;
 import java.util.Calendar;
 import java.util.Date;
+import java.util.GregorianCalendar;
+import java.util.Locale;
+import java.util.TimeZone;
 
 import org.codelibs.core.exception.ParseRuntimeException;
+import org.codelibs.core.misc.LocaleUtil;
+import org.codelibs.core.misc.TimeZoneUtil;
 
 /**
  * Utility for converting objects to {@code java.time} types such as {@link LocalDate}, {@link LocalDateTime}, {@link LocalTime},
@@ -80,14 +87,15 @@ public abstract class TemporalConversionUtil {
     }
 
     /**
-     * Converts the given object to a {@link LocalDate} using the system default time zone.
+     * Converts the given object to a {@link LocalDate} using the default time zone of {@link TimeZoneUtil}, which is UTC unless changed.
+     * A {@code java.sql} value keeps its own date and time, which are those of the JVM time zone.
      *
      * @param src
      *            The source object to convert.
      * @return The converted {@link LocalDate}, or {@literal null} if the source is {@literal null} or an empty string.
      */
     public static LocalDate toLocalDate(final Object src) {
-        return toLocalDate(src, ZoneId.systemDefault());
+        return toLocalDate(src, defaultZone(src));
     }
 
     /**
@@ -130,14 +138,15 @@ public abstract class TemporalConversionUtil {
     }
 
     /**
-     * Converts the given object to a {@link LocalDateTime} using the system default time zone.
+     * Converts the given object to a {@link LocalDateTime} using the default time zone of {@link TimeZoneUtil}, which is UTC unless changed.
+     * A {@code java.sql} value keeps its own date and time, which are those of the JVM time zone.
      *
      * @param src
      *            The source object to convert.
      * @return The converted {@link LocalDateTime}, or {@literal null} if the source is {@literal null} or an empty string.
      */
     public static LocalDateTime toLocalDateTime(final Object src) {
-        return toLocalDateTime(src, ZoneId.systemDefault());
+        return toLocalDateTime(src, defaultZone(src));
     }
 
     /**
@@ -176,14 +185,15 @@ public abstract class TemporalConversionUtil {
     }
 
     /**
-     * Converts the given object to a {@link LocalTime} using the system default time zone.
+     * Converts the given object to a {@link LocalTime} using the default time zone of {@link TimeZoneUtil}, which is UTC unless changed.
+     * A {@code java.sql} value keeps its own date and time, which are those of the JVM time zone.
      *
      * @param src
      *            The source object to convert.
      * @return The converted {@link LocalTime}, or {@literal null} if the source is {@literal null} or an empty string.
      */
     public static LocalTime toLocalTime(final Object src) {
-        return toLocalTime(src, ZoneId.systemDefault());
+        return toLocalTime(src, defaultZone(src));
     }
 
     /**
@@ -251,14 +261,15 @@ public abstract class TemporalConversionUtil {
     }
 
     /**
-     * Converts the given object to an {@link OffsetDateTime} using the system default time zone.
+     * Converts the given object to an {@link OffsetDateTime} using the default time zone of {@link TimeZoneUtil}, which is UTC unless changed.
+     * A {@code java.sql} value keeps its own date and time, which are those of the JVM time zone.
      *
      * @param src
      *            The source object to convert.
      * @return The converted {@link OffsetDateTime}, or {@literal null} if the source is {@literal null} or an empty string.
      */
     public static OffsetDateTime toOffsetDateTime(final Object src) {
-        return toOffsetDateTime(src, ZoneId.systemDefault());
+        return toOffsetDateTime(src, defaultZone(src));
     }
 
     /**
@@ -297,14 +308,15 @@ public abstract class TemporalConversionUtil {
     }
 
     /**
-     * Converts the given object to a {@link ZonedDateTime} using the system default time zone.
+     * Converts the given object to a {@link ZonedDateTime} using the default time zone of {@link TimeZoneUtil}, which is UTC unless changed.
+     * A {@code java.sql} value keeps its own date and time, which are those of the JVM time zone.
      *
      * @param src
      *            The source object to convert.
      * @return The converted {@link ZonedDateTime}, or {@literal null} if the source is {@literal null} or an empty string.
      */
     public static ZonedDateTime toZonedDateTime(final Object src) {
-        return toZonedDateTime(src, ZoneId.systemDefault());
+        return toZonedDateTime(src, defaultZone(src));
     }
 
     /**
@@ -382,16 +394,22 @@ public abstract class TemporalConversionUtil {
 
     /**
      * Returns the instant of a {@code java.time} source of the legacy date converters, or {@literal null} for any other type. Local types
-     * are taken to be in the system default time zone.
+     * are taken to be in the given time zone.
+     *
+     * @param src
+     *            The source object.
+     * @param timeZone
+     *            The time zone of local types.
+     * @return The instant, or {@literal null} if the source is not a {@code java.time} value with a date.
      */
-    static Instant toInstantOfJavaTime(final Object src) {
+    static Instant toInstantOfJavaTime(final Object src, final TimeZone timeZone) {
         try {
             final Instant instant = switch (src) {
             case Instant value -> value;
             case OffsetDateTime dateTime -> dateTime.toInstant();
             case ZonedDateTime dateTime -> dateTime.toInstant();
-            case LocalDateTime dateTime -> toInstantOfLocal(dateTime);
-            case LocalDate date -> toInstantOfLocal(date.atStartOfDay());
+            case LocalDateTime dateTime -> toInstantOfLocal(dateTime, timeZone);
+            case LocalDate date -> toInstantOfLocal(date.atStartOfDay(), timeZone);
             default -> null;
             };
             if (instant != null) {
@@ -405,11 +423,41 @@ public abstract class TemporalConversionUtil {
         }
     }
 
-    // Keeps the local fields, as java.sql.Timestamp.valueOf does. The calendar of the legacy classes differs from the one
-    // of java.time before 1582, and old time zone offsets differ as well.
-    private static Instant toInstantOfLocal(final LocalDateTime dateTime) {
-        dateTime.toInstant(ZoneOffset.UTC).toEpochMilli(); // Timestamp.valueOf would overflow silently
-        return Timestamp.valueOf(dateTime).toInstant();
+    // The calendar of the legacy classes differs from the one of java.time before 1582, and old time zone offsets differ as well.
+    static Instant toInstantOfLocal(final LocalDateTime dateTime, final TimeZone timeZone) {
+        dateTime.toInstant(ZoneOffset.UTC).toEpochMilli(); // the calendar would overflow silently
+        final Calendar calendar = new GregorianCalendar(timeZone, Locale.ROOT);
+        calendar.clear();
+        calendar.set(dateTime.getYear(), dateTime.getMonthValue() - 1, dateTime.getDayOfMonth(), dateTime.getHour(), dateTime.getMinute(),
+                dateTime.getSecond());
+        return Instant.ofEpochMilli(calendar.getTimeInMillis()).plusNanos(dateTime.getNano());
+    }
+
+    // A java.sql value holds the date and time of the JVM time zone, so it is read and written in that zone.
+    static TimeZone timeZoneOf(final Object value) {
+        if (value instanceof java.sql.Date || value instanceof java.sql.Time || value instanceof Timestamp) {
+            return TimeZone.getDefault();
+        }
+        return TimeZoneUtil.getDefault();
+    }
+
+    private static ZoneId defaultZone(final Object src) {
+        return timeZoneOf(src).toZoneId();
+    }
+
+    // formats a date in the time zone that its type calls for, and in the locale of LocaleUtil
+    static String format(final Date date, final String pattern) {
+        final SimpleDateFormat format = new SimpleDateFormat(pattern, LocaleUtil.getDefault());
+        format.setTimeZone(timeZoneOf(date));
+        return format.format(date);
+    }
+
+    // Reads the fields of a string in the JDBC escape format, which the caller has checked, in the given time zone. A value
+    // out of range rolls over, as in valueOf of the JDBC classes.
+    static Date parseFields(final String str, final String pattern, final TimeZone timeZone) {
+        final SimpleDateFormat format = new SimpleDateFormat(pattern, Locale.ROOT);
+        format.setTimeZone(timeZone);
+        return format.parse(str, new ParsePosition(0));
     }
 
     private static ParseRuntimeException parseFailure(final String str, final DateTimeParseException cause) {

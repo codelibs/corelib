@@ -22,9 +22,6 @@ import java.text.DecimalFormat;
 import java.text.DecimalFormatSymbols;
 import java.text.ParsePosition;
 
-import java.util.Currency;
-import java.util.Locale;
-
 import org.codelibs.core.beans.Converter;
 import org.codelibs.core.exception.ParseRuntimeException;
 import org.codelibs.core.lang.StringUtil;
@@ -94,14 +91,6 @@ public class NumberConverter implements Converter {
     private DecimalFormat createDecimalFormat() {
         // the symbols of LocaleUtil, not of the JVM locale
         final DecimalFormatSymbols symbols = DecimalFormatSymbolsUtil.getDecimalFormatSymbols();
-        // a locale without a country (the default, English) has no currency, so take the one of the JVM
-        final Locale formatLocale = Locale.getDefault(Locale.Category.FORMAT);
-        if (LocaleUtil.getDefault().getCountry().isEmpty() && !formatLocale.getCountry().isEmpty()) {
-            final Currency currency = Currency.getInstance(formatLocale);
-            if (currency != null) {
-                symbols.setCurrency(currency);
-            }
-        }
         return new DecimalFormat(pattern, symbols);
     }
 

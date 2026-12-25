@@ -27,21 +27,21 @@ import static org.codelibs.core.misc.AssertionUtil.assertArgumentNotNull;
 import java.sql.Time;
 import java.text.DateFormat;
 import java.text.SimpleDateFormat;
-import java.time.DateTimeException;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.time.LocalTime;
-import java.time.format.DateTimeFormatter;
-import java.time.format.ResolverStyle;
 import java.util.Calendar;
 import java.util.Date;
 import java.util.Iterator;
 import java.util.Locale;
 import java.util.NoSuchElementException;
+import java.util.TimeZone;
 
 import org.codelibs.core.collection.MultiIterator;
 import org.codelibs.core.exception.ClUnsupportedOperationException;
 import org.codelibs.core.exception.ParseRuntimeException;
 import org.codelibs.core.misc.LocaleUtil;
+import org.codelibs.core.misc.TimeZoneUtil;
 
 /**
  * Utility for converting time-representing objects to {@link Date}, {@link Calendar}, or {@link Time}.
@@ -53,7 +53,7 @@ import org.codelibs.core.misc.LocaleUtil;
  * If the source object is an instance of {@link Date}, {@link Calendar}, or {@link Time},
  * the conversion uses their millisecond value to create the target object.
  * An {@link java.time.Instant}, {@link java.time.OffsetDateTime} or {@link java.time.ZonedDateTime} is converted from its instant, and a
- * {@link java.time.LocalDateTime} or {@link java.time.LocalDate} (at the start of the day) is taken to be in the system default time zone.
+ * {@link java.time.LocalDateTime} or {@link java.time.LocalDate} (at the start of the day) is taken to be in the time zone of the conversion (see below).
  * A {@link java.time.LocalTime} is taken as that time on 1970-01-01, without the fraction of a second, as {@link Time#valueOf(java.time.LocalTime)}
  * does.
  * For other types, the conversion uses the string representation of the source object.
@@ -61,7 +61,13 @@ import org.codelibs.core.misc.LocaleUtil;
  * <p>
  * A pattern given by the caller is parsed leniently: for example, {@literal 25:00} with {@literal HH:mm} becomes 01:00 of the next day.
  * The locale dependent formats described below are parsed strictly, so a time that does not exist is rejected.
- * The JDBC escape format is strict as well.
+ * In the JDBC escape format, a value that is out of range moves to the next day or month, as in the {@code valueOf} method of
+ * {@code Time}.
+ * </p>
+ * <p>
+ * A string without an offset, and a local {@code java.time} value, is taken to be in {@link TimeZoneUtil#getDefault()}, which is UTC unless
+ * changed. The JVM default time zone is used only for {@code java.sql} results, which hold the date and time of that zone. The default
+ * locale is {@link LocaleUtil#getDefault()}, which is English unless changed.
  * </p>
  * <p>
  * If no pattern is specified, the pattern used for conversion depends on the locale as follows.
@@ -72,33 +78,33 @@ import org.codelibs.core.misc.LocaleUtil;
  * <tr>
  * <th>Category</th>
  * <th>Pattern</th>
- * <th>Example for {@link Locale#JAPANESE}</th>
+ * <th>Example for {@link Locale#ENGLISH}</th>
  * </tr>
  * <tr>
  * <td rowspan="4">Standard {@link DateFormat} formats</td>
  * <td>{@link DateFormat#SHORT} format</td>
- * <td>{@literal H:mm}</td>
+ * <td>{@literal h:mm a}</td>
  * </tr>
  * <tr>
  * <td>{@link DateFormat#MEDIUM} format</td>
- * <td>{@literal H:mm:ss}</td>
+ * <td>{@literal h:mm:ss a}</td>
  * </tr>
  * <tr>
  * <td>{@link DateFormat#LONG} format</td>
- * <td>{@literal H:mm:ss z}</td>
+ * <td>{@literal h:mm:ss a z}</td>
  * </tr>
  * <tr>
  * <td>{@link DateFormat#FULL} format</td>
- * <td>{@literal H時mm分ss秒 zzzz}</td>
+ * <td>{@literal h:mm:ss a zzzz}</td>
  * </tr>
  * <tr>
  * <td rowspan="2">Plain formats (the formats of {@link DateFormat} without delimiters)</td>
  * <td>{@link DateFormat#SHORT} format without delimiters</td>
- * <td>{@literal HHmm}</td>
+ * <td>{@literal hmma}</td>
  * </tr>
  * <tr>
  * <td>{@link DateFormat#MEDIUM} format without delimiters</td>
- * <td>{@literal HHmmss}</td>
+ * <td>{@literal hmmssa}</td>
  * </tr>
  * <tr>
  * <td>Other</td>
@@ -112,8 +118,6 @@ import org.codelibs.core.misc.LocaleUtil;
  * @see TimestampConversionUtil
  */
 public abstract class TimeConversionUtil {
-
-    private static final DateTimeFormatter JDBC_ESCAPE = DateTimeFormatter.ofPattern("H:m:s").withResolverStyle(ResolverStyle.STRICT);
 
     /**
      * Do not instantiate.
@@ -270,7 +274,8 @@ public abstract class TimeConversionUtil {
         if (src instanceof Calendar) {
             return new Date(((Calendar) src).getTimeInMillis());
         }
-        final Instant instant = toInstant(src);
+        final TimeZone timeZone = TimeZoneUtil.getDefault();
+        final Instant instant = toInstant(src, timeZone);
         if (instant != null) {
             return Date.from(instant);
         }
@@ -278,20 +283,12 @@ public abstract class TimeConversionUtil {
         if (isEmpty(str)) {
             return null;
         }
-        if (isNotEmpty(pattern)) {
-            final SimpleDateFormat format = new SimpleDateFormat(pattern, locale);
-            final Date date = toDate(str, format);
-            if (date != null) {
-                return date;
-            }
+        Date date = parse(str, pattern, locale, timeZone);
+        if (date == null) {
+            date = parseJdbcEscape(str, timeZone);
         }
-        final Date date = toDate(str, locale);
         if (date != null) {
             return date;
-        }
-        final Time time = toSqlTimeJdbcEscape(str);
-        if (time != null) {
-            return new Date(time.getTime());
         }
         throw new ParseRuntimeException(str);
     }
@@ -355,7 +352,8 @@ public abstract class TimeConversionUtil {
         if (src instanceof Date) {
             return toCalendar((Date) src, locale);
         }
-        final Instant instant = toInstant(src);
+        final TimeZone timeZone = TimeZoneUtil.getDefault();
+        final Instant instant = toInstant(src, timeZone);
         if (instant != null) {
             return toCalendar(Date.from(instant), locale);
         }
@@ -363,20 +361,12 @@ public abstract class TimeConversionUtil {
         if (isEmpty(str)) {
             return null;
         }
-        if (isNotEmpty(pattern)) {
-            final SimpleDateFormat format = new SimpleDateFormat(pattern, locale);
-            final Date date = toDate(str, format);
-            if (date != null) {
-                return toCalendar(date, locale);
-            }
+        Date date = parse(str, pattern, locale, timeZone);
+        if (date == null) {
+            date = parseJdbcEscape(str, timeZone);
         }
-        final Date date = toDate(str, locale);
         if (date != null) {
             return toCalendar(date, locale);
-        }
-        final Time time = toSqlTimeJdbcEscape(str);
-        if (time != null) {
-            return toCalendar(time, locale);
         }
         throw new ParseRuntimeException(str);
     }
@@ -443,7 +433,9 @@ public abstract class TimeConversionUtil {
         if (src instanceof Calendar) {
             return new Time(((Calendar) src).getTimeInMillis());
         }
-        final Instant instant = toInstant(src);
+        // a java.sql value holds the date and time of the JVM time zone
+        final TimeZone timeZone = TimeZone.getDefault();
+        final Instant instant = toInstant(src, timeZone);
         if (instant != null) {
             return new Time(instant.toEpochMilli());
         }
@@ -451,20 +443,13 @@ public abstract class TimeConversionUtil {
         if (isEmpty(str)) {
             return null;
         }
-        if (isNotEmpty(pattern)) {
-            final SimpleDateFormat format = new SimpleDateFormat(pattern, locale);
-            final Date date = toDate(str, format);
-            if (date != null) {
-                return new Time(date.getTime());
-            }
-        }
-        final Date date = toDate(str, locale);
+        final Date date = parse(str, pattern, locale, timeZone);
         if (date != null) {
             return new Time(date.getTime());
         }
-        final Time time = toSqlTimeJdbcEscape(str);
-        if (time != null) {
-            return time;
+        final Time value = toSqlTimeJdbcEscape(str);
+        if (value != null) {
+            return value;
         }
         throw new ParseRuntimeException(str);
     }
@@ -480,16 +465,7 @@ public abstract class TimeConversionUtil {
      */
     @SuppressWarnings("unchecked")
     protected static Date toDate(final String str, final Locale locale) {
-        for (final DateFormat format : MultiIterator.iterable(new DateFormatIterator(locale), new PlainDateFormatIterator(str, locale))) {
-            if (format == null) {
-                continue;
-            }
-            final Date date = toDate(str, format);
-            if (date != null) {
-                return date;
-            }
-        }
-        return null;
+        return parse(str, null, locale, TimeZoneUtil.getDefault());
     }
 
     /**
@@ -515,12 +491,8 @@ public abstract class TimeConversionUtil {
      * @return The converted {@link Calendar}
      */
     protected static Calendar toCalendar(final Date date, final Locale locale) {
-        final Calendar calendar;
-        if (locale == null) {
-            calendar = Calendar.getInstance();
-        } else {
-            calendar = Calendar.getInstance(locale);
-        }
+        final TimeZone timeZone = TemporalConversionUtil.timeZoneOf(date);
+        final Calendar calendar = locale == null ? Calendar.getInstance(timeZone) : Calendar.getInstance(timeZone, locale);
         calendar.setTime(date);
         return calendar;
     }
@@ -534,10 +506,8 @@ public abstract class TimeConversionUtil {
      */
     protected static Time toSqlTimeJdbcEscape(final String str) {
         try {
-            final Time time = Time.valueOf(str);
-            JDBC_ESCAPE.parse(str); // valueOf moves a value that is out of range instead of rejecting it
-            return time;
-        } catch (final IllegalArgumentException | DateTimeException ex) {
+            return Time.valueOf(str);
+        } catch (final IllegalArgumentException ex) {
             return null;
         }
     }
@@ -576,6 +546,34 @@ public abstract class TimeConversionUtil {
             }
         }
         return new String(buf);
+    }
+
+    // the pattern, then the formats of the locale, in the given time zone; null if none of them reads the whole string
+    private static Date parse(final String str, final String pattern, final Locale locale, final TimeZone timeZone) {
+        if (isNotEmpty(pattern)) {
+            final SimpleDateFormat format = new SimpleDateFormat(pattern, locale);
+            format.setTimeZone(timeZone);
+            final Date date = toDate(str, format);
+            if (date != null) {
+                return date;
+            }
+        }
+        for (final DateFormat format : MultiIterator.iterable(new DateFormatIterator(locale), new PlainDateFormatIterator(str, locale))) {
+            if (format == null) {
+                continue;
+            }
+            format.setTimeZone(timeZone);
+            final Date date = toDate(str, format);
+            if (date != null) {
+                return date;
+            }
+        }
+        return null;
+    }
+
+    // the fields of the JDBC escape format in the given time zone
+    private static Date parseJdbcEscape(final String str, final TimeZone timeZone) {
+        return toSqlTimeJdbcEscape(str) == null ? null : TemporalConversionUtil.parseFields(str, "HH:mm:ss", timeZone);
     }
 
     /**
@@ -678,11 +676,11 @@ public abstract class TimeConversionUtil {
 
     }
 
-    private static Instant toInstant(final Object src) {
+    private static Instant toInstant(final Object src, final TimeZone timeZone) {
         if (src instanceof final LocalTime time) {
-            return Instant.ofEpochMilli(Time.valueOf(time).getTime());
+            return TemporalConversionUtil.toInstantOfLocal(time.withNano(0).atDate(LocalDate.EPOCH), timeZone);
         }
-        return TemporalConversionUtil.toInstantOfJavaTime(src);
+        return TemporalConversionUtil.toInstantOfJavaTime(src, timeZone);
     }
 
 }

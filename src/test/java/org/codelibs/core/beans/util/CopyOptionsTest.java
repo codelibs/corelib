@@ -25,17 +25,32 @@ import static org.junit.Assert.assertThrows;
 import java.sql.Time;
 import java.sql.Timestamp;
 import java.util.Date;
+import java.util.TimeZone;
 
 import org.codelibs.core.beans.Converter;
 import org.codelibs.core.beans.converter.DateConverter;
 import org.codelibs.core.beans.converter.NumberConverter;
 import org.codelibs.core.exception.ConverterRuntimeException;
+import org.codelibs.core.misc.TimeZoneUtil;
+import org.junit.After;
+import org.junit.Before;
 import org.junit.Test;
 
 /**
  * @author higa
  */
 public class CopyOptionsTest {
+
+    @After
+    public void resetTimeZone() {
+        TimeZoneUtil.setDefault(null);
+    }
+
+    @Before
+    public void useJvmTimeZone() {
+        // the expected values of these tests are in the time zone of the JVM
+        TimeZoneUtil.setDefault(TimeZone::getDefault);
+    }
 
     /**
      * @throws Exception

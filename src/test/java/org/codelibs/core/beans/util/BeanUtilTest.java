@@ -27,18 +27,33 @@ import java.sql.Timestamp;
 import java.util.Date;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.TimeZone;
 import java.util.function.Consumer;
 
 import org.codelibs.core.beans.converter.DateConverter;
 import org.codelibs.core.beans.converter.NumberConverter;
 import org.codelibs.core.collection.LruHashMap;
 import org.codelibs.core.exception.NullArgumentException;
+import org.codelibs.core.misc.TimeZoneUtil;
+import org.junit.After;
+import org.junit.Before;
 import org.junit.Test;
 
 /**
  * @author higa
  */
 public class BeanUtilTest {
+
+    @After
+    public void resetTimeZone() {
+        TimeZoneUtil.setDefault(null);
+    }
+
+    @Before
+    public void useJvmTimeZone() {
+        // the expected values of these tests are in the time zone of the JVM
+        TimeZoneUtil.setDefault(TimeZone::getDefault);
+    }
 
     /**
      * @throws Exception

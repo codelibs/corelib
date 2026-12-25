@@ -36,6 +36,7 @@ import java.util.TimeZone;
 
 import org.codelibs.core.exception.ParseRuntimeException;
 import org.codelibs.core.misc.LocaleUtil;
+import org.codelibs.core.misc.TimeZoneUtil;
 import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
@@ -47,11 +48,14 @@ public class TimeConversionUtilTest {
 
     @Before
     public void setUp() throws Exception {
+        // the expected values of these tests are in the time zone of the JVM
+        TimeZoneUtil.setDefault(TimeZone::getDefault);
         LocaleUtil.setDefault(() -> Locale.JAPANESE);
     }
 
     @After
     public void tearDown() throws Exception {
+        TimeZoneUtil.setDefault(null);
         LocaleUtil.setDefault(null);
     }
 
@@ -391,14 +395,14 @@ public class TimeConversionUtilTest {
     }
 
     /**
-     * A time in the JDBC escape format that is out of range is rejected, not moved to the next day.
+     * A value of the JDBC escape format that is out of range rolls over, as in {@link java.sql.Time#valueOf(String)}.
      */
     @Test
-    public void testToTime_JdbcEscapeFormatIsStrict() {
-        for (final String time : new String[] { "24:00:00", "25:00:00", "10:60:00", "10:00:60" }) {
-            assertThrows(ParseRuntimeException.class, () -> TimeConversionUtil.toSqlTime(time));
+    public void testToTime_JdbcEscapeFormatRollsOver() {
+        for (final String time : new String[] { "23:59:59", "24:00:00", "25:00:00", "10:60:00" }) {
+            assertThat(TimeConversionUtil.toSqlTime(time), is(java.sql.Time.valueOf(time)));
+            assertThat(TimeConversionUtil.toDate(time).getTime(), is(java.sql.Time.valueOf(time).getTime()));
         }
-        assertThat(TimeConversionUtil.toSqlTime("23:59:59"), is(java.sql.Time.valueOf("23:59:59")));
     }
 
     /**

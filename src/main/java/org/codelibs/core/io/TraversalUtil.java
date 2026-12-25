@@ -25,6 +25,7 @@ import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.Iterator;
 import java.util.List;
+import java.util.Locale;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentMap;
@@ -480,7 +481,7 @@ public abstract class TraversalUtil {
             loadFromZip(zipUrl);
             if (entryNames.isEmpty()) {
                 final String zipUrlString = zipUrl.toExternalForm();
-                if (zipUrlString.toUpperCase().endsWith(WAR_CLASSES_PREFIX)) {
+                if (zipUrlString.toUpperCase(Locale.ROOT).endsWith(WAR_CLASSES_PREFIX)) {
                     final URL warUrl = URLUtil.create(zipUrl, "../..");
                     final String path = warUrl.getPath();
                     zipUrl = FileUtil.toURL(new File(path.substring(0, path.length() - 1)));

@@ -15,10 +15,7 @@
  */
 package org.codelibs.core.convert;
 
-import java.text.SimpleDateFormat;
-
 import org.codelibs.core.lang.StringUtil;
-import org.codelibs.core.misc.LocaleUtil;
 import org.codelibs.core.text.DecimalFormatUtil;
 
 /**
@@ -62,7 +59,7 @@ public abstract class IntegerConversionUtil {
         case Integer i -> i;
         case Number n -> (int) NumberConversionUtil.toLongInRange(n, Integer.MIN_VALUE, Integer.MAX_VALUE);
         case String s -> toInteger(s);
-        case java.util.Date d -> pattern != null ? Integer.valueOf(new SimpleDateFormat(pattern, LocaleUtil.getDefault()).format(d))
+        case java.util.Date d -> pattern != null ? Integer.valueOf(TemporalConversionUtil.format(d, pattern))
                 : (int) NumberConversionUtil.toLongInRange(d.getTime(), Integer.MIN_VALUE, Integer.MAX_VALUE);
         case Boolean b -> b ? 1 : 0;
         default -> toInteger(o.toString());
@@ -103,7 +100,7 @@ public abstract class IntegerConversionUtil {
         case null -> 0;
         case Number n -> (int) NumberConversionUtil.toLongInRange(n, Integer.MIN_VALUE, Integer.MAX_VALUE);
         case String s -> toPrimitiveInt(s);
-        case java.util.Date d -> pattern != null ? Integer.parseInt(new SimpleDateFormat(pattern, LocaleUtil.getDefault()).format(d))
+        case java.util.Date d -> pattern != null ? Integer.parseInt(TemporalConversionUtil.format(d, pattern))
                 : (int) NumberConversionUtil.toLongInRange(d.getTime(), Integer.MIN_VALUE, Integer.MAX_VALUE);
         case Boolean b -> b ? 1 : 0;
         default -> toPrimitiveInt(o.toString());
