@@ -28,7 +28,7 @@
 - Dates and times without an offset are read and written in UTC, not in the JVM time zone. This covers strings, `LocalDate` and `LocalDateTime` values, and `Calendar` results. Call `TimeZoneUtil.setDefault(TimeZone::getDefault)` to keep the old behavior. `java.sql.Date`, `Time` and `Timestamp` still hold the date and time of the JVM time zone, so converting a `java.util.Date` to one of them keeps the instant, not the date. The `TemporalConversionUtil` overloads without a `ZoneId` follow the same rule.
 - A `Timestamp` kept in a `java.util.Date` property is written as text in the JVM time zone and read back in UTC. An application that does this should call `TimeZoneUtil.setDefault(TimeZone::getDefault)`.
 - A `DateConverter` passed to `CopyOptions.converter` reads UTC, also for a `java.sql` property. Use `dateConverter`, `sqlDateConverter`, `timeConverter` or `timestampConverter` for those.
-- `ResourceBundleUtil` no longer falls back to the JVM locale: a locale without a bundle of its own gets the base bundle. `getBundle(name)` uses `LocaleUtil.getDefault()`.
+- On the class path, `ResourceBundleUtil` no longer falls back to the JVM locale: a locale without a bundle of its own gets the base bundle. `getBundle(name)` uses `LocaleUtil.getDefault()`.
 - `NumberConverter` takes the currency of `LocaleUtil.getDefault()` only. The default, English, has no country, so a `¤` in the pattern is written as it is.
 - Parsing with the locale's own date and time formats is strict: impossible values and wrong weekdays throw `ParseRuntimeException`. Patterns passed by the caller stay lenient.
 - An ordinary space is accepted where the locale pattern has a no-break space, for example before AM/PM.

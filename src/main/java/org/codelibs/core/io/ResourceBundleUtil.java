@@ -46,7 +46,8 @@ public abstract class ResourceBundleUtil {
      * The bundle is searched with the class loader of this library, not with the context class loader, so a bundle of an
      * application is not found if this library is in a parent class loader. Use
      * {@link #getBundle(String, Locale, ClassLoader)} in that case.
-     * The bundle is chosen for {@link LocaleUtil#getDefault()}, without falling back to the JVM locale.
+     * The bundle is chosen for {@link LocaleUtil#getDefault()}. On the class path it does not fall back to the JVM locale; a
+     * named module cannot prevent that fallback.
      * </p>
      *
      * @param name the resource bundle name (must not be {@literal null} or empty)
