@@ -41,6 +41,8 @@ public class TimeoutTask {
 
     private volatile int status = ACTIVE;
 
+    private volatile boolean running;
+
     TimeoutTask(final TimeoutTarget timeoutTarget, final int timeout, final boolean permanent) {
         this.timeoutTarget = timeoutTarget;
         this.timeoutMillis = timeout * 1000L;
@@ -111,5 +113,24 @@ public class TimeoutTask {
 
     void expired() {
         timeoutTarget.expired();
+    }
+
+    boolean isRunning() {
+        return running;
+    }
+
+    void startRun() {
+        running = true;
+    }
+
+    /**
+     * Ends a run that {@link #startRun()} began. The next interval of a permanent task starts here. The status is
+     * left as it is, so that a task stopped or canceled during the run stays so.
+     */
+    void endRun() {
+        if (permanent) {
+            startTime = System.currentTimeMillis();
+        }
+        running = false;
     }
 }

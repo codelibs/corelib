@@ -192,31 +192,46 @@ public class TimeoutManager implements Runnable {
                     logger.debug("Interrupted.", e);
                 }
             } finally {
-                executorService.shutdownNow();
+                // a run that is dropped here never ends, and its task would not be submitted again
+                executorService.shutdownNow().forEach(run -> ((TaskRun) run).task.endRun());
             }
         }
     }
 
     private void processTask(final ExecutorService executorService, final TimeoutTask task) {
+        // a permanent task stays in the list, and is not submitted again until this run ends
+        task.startRun();
         try {
-            executorService.execute(() -> {
-                try {
-                    task.expired();
-                } catch (final Exception e) {
-                    if (e instanceof InterruptedException) {
-                        if (logger.isDebugEnabled()) {
-                            logger.debug("Interrupted.", e);
-                        }
-                    } else {
-                        logger.warn("Failed to process a task.", e);
-                    }
-                }
-                if (task.isPermanent()) {
-                    task.restart();
-                }
-            });
+            executorService.execute(new TaskRun(task));
         } catch (final Exception e) {
+            task.endRun();
             logger.warn("Failed to process a task.", e);
+        }
+    }
+
+    private static class TaskRun implements Runnable {
+
+        private final TimeoutTask task;
+
+        TaskRun(final TimeoutTask task) {
+            this.task = task;
+        }
+
+        @Override
+        public void run() {
+            try {
+                task.expired();
+            } catch (final Exception e) {
+                if (e instanceof InterruptedException) {
+                    if (logger.isDebugEnabled()) {
+                        logger.debug("Interrupted.", e);
+                    }
+                } else {
+                    logger.warn("Failed to process a task.", e);
+                }
+            } finally {
+                task.endRun();
+            }
         }
     }
 
@@ -241,7 +256,7 @@ public class TimeoutManager implements Runnable {
             final TimeoutTask task = e.getElement();
             if (task.isCanceled()) {
                 e.remove();
-            } else if (!task.isStopped() && task.isExpired()) {
+            } else if (!task.isStopped() && !task.isRunning() && task.isExpired()) {
                 expiredTask.add(task);
                 if (!task.isPermanent()) {
                     e.remove();
