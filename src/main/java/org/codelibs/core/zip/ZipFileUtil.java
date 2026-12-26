@@ -15,7 +15,6 @@
  */
 package org.codelibs.core.zip;
 
-import static org.codelibs.core.log.Logger.format;
 import static org.codelibs.core.misc.AssertionUtil.assertArgumentNotEmpty;
 import static org.codelibs.core.misc.AssertionUtil.assertArgumentNotNull;
 
@@ -158,7 +157,7 @@ public abstract class ZipFileUtil {
         try {
             zipFile.close();
         } catch (final IOException e) {
-            logger.log(format("ECL0017", e.getMessage()), e);
+            logger.warn("Failed to close " + zipFile.getName(), e);
         }
     }
 

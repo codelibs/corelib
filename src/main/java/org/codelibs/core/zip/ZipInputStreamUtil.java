@@ -15,7 +15,6 @@
  */
 package org.codelibs.core.zip;
 
-import static org.codelibs.core.log.Logger.format;
 import static org.codelibs.core.misc.AssertionUtil.assertArgumentNotNull;
 
 import java.io.IOException;
@@ -95,7 +94,7 @@ public abstract class ZipInputStreamUtil {
         try {
             zis.closeEntry();
         } catch (final IOException e) {
-            logger.log(format("ECL0017", e.getMessage()), e);
+            logger.warn("Failed to close a ZipInputStream.", e);
         }
     }
 

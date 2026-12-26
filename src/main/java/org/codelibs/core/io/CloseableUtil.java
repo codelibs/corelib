@@ -15,8 +15,6 @@
  */
 package org.codelibs.core.io;
 
-import static org.codelibs.core.log.Logger.format;
-
 import java.io.Closeable;
 import java.io.IOException;
 
@@ -65,7 +63,7 @@ public abstract class CloseableUtil {
         try {
             closeable.close();
         } catch (final IOException e) {
-            logger.log(format("ECL0017", e.getMessage()), e);
+            logger.warn("Failed to close " + closeable.getClass().getName() + ".", e);
         }
     }
 

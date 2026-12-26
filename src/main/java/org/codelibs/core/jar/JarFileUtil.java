@@ -16,7 +16,6 @@
 package org.codelibs.core.jar;
 
 import static org.codelibs.core.collection.ArrayUtil.asArray;
-import static org.codelibs.core.log.Logger.format;
 import static org.codelibs.core.misc.AssertionUtil.assertArgumentNotEmpty;
 import static org.codelibs.core.misc.AssertionUtil.assertArgumentNotNull;
 
@@ -166,7 +165,7 @@ public abstract class JarFileUtil {
         try {
             jarFile.close();
         } catch (final IOException e) {
-            logger.log(format("ECL0017", e.getMessage()), e);
+            logger.warn("Failed to close " + jarFile.getName(), e);
         }
     }
 

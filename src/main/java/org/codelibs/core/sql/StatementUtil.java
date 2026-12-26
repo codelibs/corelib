@@ -15,7 +15,6 @@
  */
 package org.codelibs.core.sql;
 
-import static org.codelibs.core.log.Logger.format;
 import static org.codelibs.core.misc.AssertionUtil.assertArgumentNotEmpty;
 import static org.codelibs.core.misc.AssertionUtil.assertArgumentNotNull;
 
@@ -136,7 +135,7 @@ public abstract class StatementUtil {
         try {
             statement.close();
         } catch (final SQLException e) {
-            logger.log(format("ECL0017", e.getMessage()), e);
+            logger.warn("Failed to close a Statement.", e);
         }
     }
 
