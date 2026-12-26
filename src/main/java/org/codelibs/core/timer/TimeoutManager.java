@@ -208,10 +208,13 @@ public class TimeoutManager implements Runnable {
         }
         try {
             executorService.execute(new TaskRun(task));
-        } catch (final Throwable e) {
-            // also an Error such as "unable to create native thread", which would otherwise end the timer thread
+        } catch (final Exception e) {
             task.endRun();
             logger.warn("Failed to process a task.", e);
+        } catch (final Throwable e) {
+            // an Error such as "unable to create native thread" would otherwise end the timer thread
+            task.endRun();
+            logger.error("Failed to process a task.", e);
         }
     }
 
@@ -233,6 +236,8 @@ public class TimeoutManager implements Runnable {
                     if (logger.isDebugEnabled()) {
                         logger.debug("Interrupted.", e);
                     }
+                } else if (e instanceof Error) {
+                    logger.error("Failed to process a task.", e);
                 } else {
                     logger.warn("Failed to process a task.", e);
                 }

@@ -15,7 +15,6 @@
  */
 package org.codelibs.core.sql;
 
-import static org.codelibs.core.log.Logger.format;
 import static org.codelibs.core.misc.AssertionUtil.assertArgumentNotNull;
 
 import java.sql.ResultSet;
@@ -55,7 +54,7 @@ public abstract class ResultSetUtil {
         try {
             resultSet.close();
         } catch (final SQLException e) {
-            logger.log(format("ECL0017", e.getMessage()), e);
+            logger.warn("Failed to close a ResultSet.", e);
         }
     }
 
