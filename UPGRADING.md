@@ -71,7 +71,7 @@
 
 #### Logging and messages
 
-- A failure to close a resource is logged at WARN instead of ERROR. An `Error` thrown by a `TimeoutManager` task is logged at ERROR instead of WARN.
+- A failure to close a resource, and an exception thrown by a `CommonPoolUtil` task, are logged at WARN instead of ERROR. An `Error` thrown by a `TimeoutManager` or `CommonPoolUtil` task is logged at ERROR; it used to be left uncaught.
 - `Logger` uses SLF4J when an SLF4J provider is on the class path; `fatal` is logged as `error`. It used to write to `java.util.logging`. Messages of this library, errors included, therefore appear in the log of the application.
 - Message arguments are formatted for the locale of `LocaleUtil`. Some message texts, and the types of some `getArgs()` elements, changed.
 
